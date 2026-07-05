@@ -5,6 +5,7 @@ import { useSongStore } from '../store/useSongStore';
 import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
 import { useHistory } from '../hooks/useHistory';
 import { LyricLineBlock } from '../components/editor/LyricLineBlock';
+import { TuningPicker } from '../components/editor/TuningPicker';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
@@ -209,8 +210,18 @@ export function SongEditorPage() {
           value={song.artist ?? ''}
           onChange={(e) => editSong(song.id, { artist: e.target.value })}
           placeholder="artist"
-          className="mb-10 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
+          className="mb-6 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
         />
+
+        <div className="mb-10">
+          <TuningPicker
+            tuning={song.tuning}
+            capo={song.capo}
+            onChangeTuning={(tuning) => editSong(song.id, { tuning })}
+            onChangeCapo={(capo) => editSong(song.id, { capo })}
+          />
+          {song.capo > 0 && <p className="mt-2 text-xs text-ink-faint">capo: {song.capo}</p>}
+        </div>
 
         <div>
           {blocksHistory.value.map((block) =>
