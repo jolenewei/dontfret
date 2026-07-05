@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AnchoredChord, Block, Song } from '../../types';
+import { PlayLyricLine } from './PlayLyricLine';
+import { useWakeLock } from '../../hooks/useWakeLock';
+
+interface Props {
+  song: Song;
+  blocks: Block[];
+  transposeOffset: number;
+  onTransposeChange: (offset: number) => void;
+  onChordClick: (chord: AnchoredChord, rect: DOMRect) => void;
+  onExitPlay: () => void;
+}
+
+const FONT_SIZE_KEY = 'dontfret:play-font-size';
+const DEFAULT_FONT_SIZE = 24;
+const MIN_FONT_SIZE = 14;
+const MAX_FONT_SIZE = 48;
+const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
+
+export function PlaySongView({ song, blocks, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
+  const [fontSize, setFontSize] = useState(() => {
+    const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
+    return saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE ? saved : DEFAULT_FONT_SIZE;
+  });
+  const [scrolling, setScrolling] = useState(false);
+  const [speed, setSpeed] = useState(DEFAULT_SPEED);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | undefined>(undefined);
+  const lastTsRef = useRef<number | undefined>(undefined);
+  const speedEstimatedRef = useRef(false);
+
+  useWakeLock(true);
+
+  useEffect(() => {
+    localStorage.setItem(FONT_SIZE_KEY, String(fontSize));
+  }, [fontSize]);
+
+  useEffect(() => {
+    if (!scrolling) {
+      lastTsRef.current = undefined;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      return;
+    }
+
+    const container = scrollRef.current;
+    if (container && song.durationSeconds && !speedEstimatedRef.current) {
+      const scrollable = container.scrollHeight - container.clientHeight;
+      if (scrollable > 0) setSpeed(scrollable / song.durationSeconds);
+      speedEstimatedRef.current = true;
+    }
+
+    function step(ts: number) {
+      const container = scrollRef.current;
+      if (!container) return;
+      if (lastTsRef.current !== undefined) {
+        const dt = (ts - lastTsRef.current) / 1000;
+        container.scrollTop += speed * dt;
+        if (container.scrollTop >= container.scrollHeight - container.clientHeight - 1) {
+          setScrolling(false);
+          return;
+        }
+      }
+      lastTsRef.current = ts;
+      rafRef.current = requestAnimationFrame(step);
+    }
+    rafRef.current = requestAnimationFrame(step);
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrolling, speed]);
+
+  return (
+    <div className="flex h-screen flex-col bg-bg text-ink">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <button onClick={onExitPlay} className="text-sm text-ink-faint hover:text-ink">
+          done
+        </button>
+
+        <div className="flex flex-wrap items-center gap-3 text-xs text-ink-faint">
+          <div className="flex items-center gap-1">
+            transpose
+            <button onClick={() => onTransposeChange(transposeOffset - 1)} className="rounded-full border border-line px-2 py-1 hover:text-ink">
+              −
+            </button>
+            <span className="w-6 text-center">{transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}</span>
+            <button onClick={() => onTransposeChange(transposeOffset + 1)} className="rounded-full border border-line px-2 py-1 hover:text-ink">
+              +
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            text
+            <button
+              onClick={() => setFontSize((s) => Math.max(MIN_FONT_SIZE, s - 2))}
+              className="rounded-full border border-line px-2 py-1 hover:text-ink"
+            >
+              a−
+            </button>
+            <button
+              onClick={() => setFontSize((s) => Math.min(MAX_FONT_SIZE, s + 2))}
+              className="rounded-full border border-line px-2 py-1 hover:text-ink"
+            >
+              a+
+            </button>
+          </div>
+
+          {song.capo > 0 && <span>capo: {song.capo}</span>}
+        </div>
+      </header>
+
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-8">
+        <div className="mx-auto max-w-2xl">
+          <h1 className="mb-1 font-bold text-ink" style={{ fontSize: fontSize * 1.4 }}>
+            {song.title || 'untitled song'}
+          </h1>
+          {song.artist && (
+            <p className="mb-8 text-ink-soft" style={{ fontSize: fontSize * 0.7 }}>
+              {song.artist}
+            </p>
+          )}
+
+          {blocks.map((block) =>
+            block.type === 'lyric' ? (
+              <PlayLyricLine
+                key={block.id}
+                block={block}
+                transposeOffset={transposeOffset}
+                fontSize={fontSize}
+                onChordClick={onChordClick}
+              />
+            ) : null
+          )}
+
+          <div style={{ height: '40vh' }} />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-center gap-4 border-t border-line px-4 py-3">
+        <input
+          type="range"
+          min={5}
+          max={150}
+          value={speed}
+          onChange={(e) => {
+            speedEstimatedRef.current = true;
+            setSpeed(Number(e.target.value));
+          }}
+          className="w-32"
+        />
+        <button
+          onClick={() => setScrolling((s) => !s)}
+          className="rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white"
+        >
+          {scrolling ? 'stop' : 'autoscroll'}
+        </button>
+      </div>
+    </div>
+  );
+}

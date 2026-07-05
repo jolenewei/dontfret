@@ -7,6 +7,7 @@ import { useHistory } from '../hooks/useHistory';
 import { LyricLineBlock } from '../components/editor/LyricLineBlock';
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { ChordPopover } from '../components/chords/ChordPopover';
+import { PlaySongView } from '../components/play/PlaySongView';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
 import type { AnchoredChord, Block, LyricBlock } from '../types';
@@ -47,6 +48,7 @@ export function SongEditorPage() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [transposeOffset, setTransposeOffset] = useState(0);
   const [openPopover, setOpenPopover] = useState<OpenPopover | null>(null);
+  const [mode, setMode] = useState<'edit' | 'play'>('edit');
 
   // Load (or reload) the working copy whenever we land on a different song.
   useEffect(() => {
@@ -144,6 +146,37 @@ export function SongEditorPage() {
   const openChord: AnchoredChord | undefined = openBlock?.chords.find((c) => c.id === openPopover?.chordId);
   const openDisplayName = openChord ? (transposeOffset ? transposeChordName(openChord.name, transposeOffset) : openChord.name) : '';
 
+  if (mode === 'play') {
+    return (
+      <>
+        <PlaySongView
+          song={song}
+          blocks={blocksHistory.value}
+          transposeOffset={transposeOffset}
+          onTransposeChange={setTransposeOffset}
+          onChordClick={(chord, rect) => {
+            const block = blocksHistory.value.find((b) => b.type === 'lyric' && (b as LyricBlock).chords.some((c) => c.id === chord.id));
+            if (block) setOpenPopover({ blockId: block.id, chordId: chord.id, rect });
+          }}
+          onExitPlay={() => setMode('edit')}
+        />
+        {openPopover && openChord && (
+          <ChordPopover
+            anchorRect={openPopover.rect}
+            name={openDisplayName}
+            voicing={resolveVoicing(openDisplayName, { song, ownerVoicings })}
+            tuning={song.tuning}
+            readOnly
+            onRename={() => {}}
+            onDelete={() => {}}
+            onClose={() => setOpenPopover(null)}
+            onSaveVoicing={() => {}}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
@@ -152,6 +185,13 @@ export function SongEditorPage() {
         </button>
 
         <div className="flex items-center gap-4">
+          <button
+            onClick={() => setMode('play')}
+            className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-white"
+          >
+            ▶ play
+          </button>
+
           <div className="flex items-center gap-1 text-xs">
             <span className="mr-1 text-ink-faint">transpose</span>
             <button
