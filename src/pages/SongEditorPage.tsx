@@ -2,16 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
+import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
 import { useHistory } from '../hooks/useHistory';
 import { LyricLineBlock } from '../components/editor/LyricLineBlock';
-import type { Block, LyricBlock } from '../types';
+import { ChordPopover } from '../components/chords/ChordPopover';
+import { resolveVoicing } from '../lib/chordEngine/resolve';
+import { transposeChordName } from '../lib/chordEngine/chordName';
+import type { AnchoredChord, Block, LyricBlock } from '../types';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
+
+interface OpenPopover {
+  blockId: string;
+  chordId: string;
+  rect: DOMRect;
+}
 
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { songs, fetchSongs, editSong, removeSong } = useSongStore();
+  const { voicings: ownerVoicings, fetchVoicings, addVoicing } = useCustomVoicingStore();
   const [loaded, setLoaded] = useState(false);
 
   const song = songs.find((s) => s.id === id);
@@ -25,10 +36,16 @@ export function SongEditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  useEffect(() => {
+    fetchVoicings();
+  }, [fetchVoicings]);
+
   const blocksHistory = useHistory<Block[]>(song?.blocks ?? []);
   const justLoadedRef = useRef(true);
   const [newestBlockId, setNewestBlockId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [transposeOffset, setTransposeOffset] = useState(0);
+  const [openPopover, setOpenPopover] = useState<OpenPopover | null>(null);
 
   // Load (or reload) the working copy whenever we land on a different song.
   useEffect(() => {
@@ -109,6 +126,23 @@ export function SongEditorPage() {
     setNewestBlockId(block.id);
   }
 
+  async function handleSaveVoicing(name: string, frets: number[], scope: 'song' | 'global') {
+    if (!song || !name) return;
+    if (scope === 'global') {
+      await addVoicing({ name, frets, baseFret: 1 });
+    } else {
+      await editSong(song.id, {
+        customVoicings: [...song.customVoicings, { id: uuidv4(), name, frets, baseFret: 1, source: 'custom' }],
+      });
+    }
+  }
+
+  const openBlock = openPopover
+    ? (blocksHistory.value.find((b) => b.id === openPopover.blockId) as LyricBlock | undefined)
+    : undefined;
+  const openChord: AnchoredChord | undefined = openBlock?.chords.find((c) => c.id === openPopover?.chordId);
+  const openDisplayName = openChord ? (transposeOffset ? transposeChordName(openChord.name, transposeOffset) : openChord.name) : '';
+
   return (
     <div className="min-h-screen bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
@@ -117,6 +151,28 @@ export function SongEditorPage() {
         </button>
 
         <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1 text-xs">
+            <span className="mr-1 text-ink-faint">transpose</span>
+            <button
+              onClick={() => setTransposeOffset((o) => o - 1)}
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink"
+            >
+              −
+            </button>
+            <span className="w-6 text-center text-ink-soft">{transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}</span>
+            <button
+              onClick={() => setTransposeOffset((o) => o + 1)}
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink"
+            >
+              +
+            </button>
+            {transposeOffset !== 0 && (
+              <button onClick={() => setTransposeOffset(0)} className="ml-1 text-ink-faint hover:text-ink">
+                reset
+              </button>
+            )}
+          </div>
+
           <div className="flex items-center gap-1 text-xs">
             <button
               onClick={blocksHistory.undo}
@@ -164,6 +220,8 @@ export function SongEditorPage() {
                 block={block}
                 onChange={updateBlock}
                 onDelete={() => deleteBlock(block.id)}
+                onChordClick={(chord, rect) => setOpenPopover({ blockId: block.id, chordId: chord.id, rect })}
+                transposeOffset={transposeOffset}
                 autoFocus={block.id === newestBlockId}
               />
             ) : (
@@ -174,10 +232,33 @@ export function SongEditorPage() {
           )}
         </div>
 
-        <button onClick={addLyricLine} className="mt-2 text-xs text-ink-faint hover:text-accent">
-          + add lyric line
-        </button>
+        <div className="mt-2 flex items-center gap-4 text-xs">
+          <button onClick={addLyricLine} className="text-ink-faint hover:text-accent">
+            + add lyric line
+          </button>
+        </div>
       </main>
+
+      {openPopover && openChord && (
+        <ChordPopover
+          anchorRect={openPopover.rect}
+          name={openDisplayName}
+          voicing={resolveVoicing(openDisplayName, { song, ownerVoicings })}
+          tuning={song.tuning}
+          readOnly={transposeOffset !== 0}
+          onRename={(name) => {
+            if (!openBlock || !openChord) return;
+            updateBlock({ ...openBlock, chords: openBlock.chords.map((c) => (c.id === openChord.id ? { ...c, name } : c)) });
+          }}
+          onDelete={() => {
+            if (!openBlock || !openChord) return;
+            updateBlock({ ...openBlock, chords: openBlock.chords.filter((c) => c.id !== openChord.id) });
+            setOpenPopover(null);
+          }}
+          onClose={() => setOpenPopover(null)}
+          onSaveVoicing={handleSaveVoicing}
+        />
+      )}
     </div>
   );
 }
