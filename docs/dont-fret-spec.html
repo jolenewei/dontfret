@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>don't fret — Project Specification</title>
+<style>
+  :root{
+    --bg:#0c0c0d;
+    --panel:#141416;
+    --panel-2:#1b1b1e;
+    --line:#2a2a2e;
+    --line-soft:#202024;
+    --ink:#ececed;
+    --ink-soft:#a8a8ad;
+    --ink-faint:#6f6f76;
+    --accent:#6744b3;        /* purple accent (Spotify-like layout, purple not green) */
+    --accent-dim:#4a3a7a;
+    --code-bg:#0f0f11;
+    --good:#7bdc9a;
+    --warn:#e8a15a;
+    --maxw:860px;
+    --sidebar:280px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* layout */
+  .wrap{display:flex;gap:0;align-items:flex-start;}
+  nav.toc{
+    position:sticky;top:0;height:100vh;width:var(--sidebar);flex:0 0 var(--sidebar);
+    overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);
+    padding:28px 20px 60px;
+  }
+  nav.toc .brand{font-weight:700;font-size:18px;letter-spacing:.04em;margin-bottom:2px;}
+  nav.toc .brand .mark{color:var(--accent);}
+  nav.toc .sub{color:var(--ink-faint);font-size:12px;text-transform:uppercase;letter-spacing:.14em;margin-bottom:22px;}
+  nav.toc ol{list-style:none;margin:0;padding:0;counter-reset:sec;}
+  nav.toc ol li{counter-increment:sec;margin:1px 0;}
+  nav.toc ol li a{
+    display:block;color:var(--ink-soft);font-size:13.5px;padding:5px 8px;border-radius:6px;
+    border-left:2px solid transparent;
+  }
+  nav.toc ol li a::before{content:counter(sec) ". ";color:var(--ink-faint);}
+  nav.toc ol li a:hover{background:var(--panel-2);color:var(--ink);text-decoration:none;border-left-color:var(--accent-dim);}
+
+  main{flex:1 1 auto;min-width:0;padding:56px 48px 140px;max-width:calc(var(--maxw) + 96px);}
+
+  header.doc{border-bottom:1px solid var(--line);padding-bottom:30px;margin-bottom:14px;}
+  header.doc h1{font-size:40px;line-height:1.08;margin:0 0 10px;letter-spacing:-.01em;font-weight:750;}
+  header.doc h1 .mark{color:var(--accent);}
+  header.doc .tagline{color:var(--ink-soft);font-size:18px;margin:0 0 18px;}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 10px;font-size:12.5px;}
+  .meta .chip{background:var(--panel);border:1px solid var(--line);border-radius:100px;padding:4px 12px;color:var(--ink-soft);}
+  .meta .chip b{color:var(--ink);font-weight:600;}
+
+  section{padding-top:46px;scroll-margin-top:20px;}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.13em;color:var(--accent);margin:0 0 4px;font-weight:650;}
+  h2 .num{color:var(--ink-faint);margin-right:10px;font-variant-numeric:tabular-nums;}
+  section > .h2title{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:0 0 18px;line-height:1.2;}
+  h3{font-size:18px;font-weight:650;margin:30px 0 8px;letter-spacing:-.005em;}
+  h4{font-size:14.5px;font-weight:650;margin:20px 0 4px;color:var(--ink);}
+  p{margin:0 0 14px;color:var(--ink);}
+  p.lead{color:var(--ink-soft);font-size:17px;}
+  ul,ol.list{margin:0 0 16px;padding-left:22px;}
+  li{margin:5px 0;}
+  strong{color:#fff;font-weight:650;}
+  em{color:var(--ink-soft);font-style:italic;}
+
+  code{font-family:"SF Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code-bg);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;color:#d5cfe6;}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto;margin:0 0 18px;}
+  pre code{background:none;border:none;padding:0;font-size:13px;line-height:1.6;color:var(--ink-soft);}
+  pre code .k{color:var(--accent);}
+  pre code .c{color:var(--ink-faint);font-style:italic;}
+  pre code .s{color:var(--good);}
+
+  .callout{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--panel);border-radius:0 10px 10px 0;padding:14px 18px;margin:0 0 18px;}
+  .callout.warn{border-left-color:var(--warn);}
+  .callout .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:650;margin-bottom:4px;}
+  .callout.warn .lbl{color:var(--warn);}
+  .callout p:last-child{margin-bottom:0;}
+
+  table{width:100%;border-collapse:collapse;margin:0 0 20px;font-size:14px;}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{color:var(--ink-faint);text-transform:uppercase;font-size:11px;letter-spacing:.1em;font-weight:600;border-bottom:1px solid var(--line);}
+  td code{white-space:nowrap;}
+
+  .phase{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:0 0 16px;overflow:hidden;}
+  .phase .head{display:flex;align-items:baseline;gap:12px;padding:14px 18px;background:var(--panel-2);border-bottom:1px solid var(--line);}
+  .phase .head .p-n{font-family:ui-monospace,monospace;font-size:13px;color:var(--accent);font-weight:700;}
+  .phase .head .p-t{font-size:16px;font-weight:650;}
+  .phase .head .p-goal{margin-left:auto;font-size:12.5px;color:var(--ink-faint);}
+  .phase .body{padding:14px 18px 6px;}
+  .phase .body ul{padding-left:20px;}
+  .phase .dod{font-size:13px;color:var(--ink-soft);border-top:1px dashed var(--line);margin-top:6px;padding:10px 0 12px;}
+  .phase .dod b{color:var(--good);font-weight:600;letter-spacing:.02em;font-size:11px;text-transform:uppercase;}
+
+  .pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:100px;border:1px solid var(--line);color:var(--ink-soft);margin:2px 4px 2px 0;}
+  .pill.in{border-color:var(--accent-dim);color:var(--accent);}
+  .pill.out{color:var(--ink-faint);}
+
+  hr.soft{border:none;border-top:1px solid var(--line-soft);margin:28px 0;}
+  .foot{margin-top:80px;padding-top:24px;border-top:1px solid var(--line);color:var(--ink-faint);font-size:13px;}
+
+  @media (max-width:920px){
+    nav.toc{display:none;}
+    main{padding:40px 22px 100px;}
+    header.doc h1{font-size:32px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc">
+  <div class="brand"><span class="mark">▚</span> don't fret</div>
+  <div class="sub">Build Spec · v1</div>
+  <ol>
+    <li><a href="#overview">Overview &amp; goals</a></li>
+    <li><a href="#scope">Scope (in / out)</a></li>
+    <li><a href="#principles">Design principles</a></li>
+    <li><a href="#architecture">Core architecture: blocks</a></li>
+    <li><a href="#datamodel">Data model</a></li>
+    <li><a href="#chords">Chord engine</a></li>
+    <li><a href="#tuning">Tuning &amp; capo</a></li>
+    <li><a href="#editor">Song editor (desktop)</a></li>
+    <li><a href="#play">Play mode &amp; autoscroll</a></li>
+    <li><a href="#annotations">Annotation layer</a></li>
+    <li><a href="#homepage">Homepage &amp; library</a></li>
+    <li><a href="#status">Repertoire &amp; status</a></li>
+    <li><a href="#import">Import</a></li>
+    <li><a href="#export">Export</a></li>
+    <li><a href="#sharing">Sharing</a></li>
+    <li><a href="#auth">Accounts</a></li>
+    <li><a href="#legal">Legal guardrails</a></li>
+    <li><a href="#stack">Tech stack</a></li>
+    <li><a href="#chordpro">ChordPro reference</a></li>
+    <li><a href="#buildplan">Build plan (phased)</a></li>
+    <li><a href="#naming">Name shortlist</a></li>
+  </ol>
+</nav>
+
+<main>
+  <header class="doc">
+    <h1><span class="mark">▚</span> don't fret</h1>
+    <p class="tagline" style="font-style:italic;color:var(--accent);margin-bottom:8px;">"forgot how it goes? don't fret!"</p>
+    <p class="tagline">A personal guitar repertoire tracker &amp; songbook. Log the songs you know, chart them your way, track what you're learning, and share a clean read-only view with anyone. <strong style="color:var(--ink);">The entire UI renders in lowercase</strong> (see §3).</p>
+    <div class="meta">
+      <span class="chip"><b>Platform:</b> Web app</span>
+      <span class="chip"><b>Instrument:</b> Guitar (v1)</span>
+      <span class="chip"><b>Theme:</b> Black &amp; white, minimal</span>
+      <span class="chip"><b>Editor:</b> Desktop</span>
+      <span class="chip"><b>Player:</b> Phone + autoscroll</span>
+      <span class="chip"><b>Audience:</b> Owner-first, shareable</span>
+    </div>
+  </header>
+
+  <p class="lead" style="margin-top:26px;">This document is the complete build specification. It is written to be handed to an AI coding agent (Claude Code) and executed phase by phase. Every product decision has been made; where something is deliberately deferred it is marked <span class="pill out">v2</span>. Read <a href="#architecture">§4</a> and <a href="#datamodel">§5</a> first — the entire product falls out of the block model.</p>
+
+  <!-- 1 -->
+  <section id="overview">
+    <h2><span class="num">01</span>Overview &amp; goals</h2>
+    <div class="h2title">What this is</div>
+    <p>don't fret is a web app where a guitarist logs songs they play or are learning. Each song is a flexible chart — chords over lyrics (Ultimate-Guitar style), bare chord progressions, tab riffs, and fingerpicking patterns — plus personal notes, freeform annotations, and voice memos. Songs carry a <strong>practice status</strong>, so the app doubles as a repertoire tracker, not just a chord viewer. Charts can be shared read-only via unlisted link.</p>
+    <h3>What makes it different</h3>
+    <p>The market is full of digital songbooks (SongbookPro, SongBook ChordPro, MySongbook, Chordie). They store charts. don't fret's wedge is the combination the others don't nail: <strong>a personal mastery tracker</strong> (Wishlist → Learning → Rusty → Solid), <strong>a custom chord-diagram creator that auto-names shapes</strong> (the market leader can't add custom diagrams), <strong>a freeform annotation layer</strong> over a disciplined content model, and <strong>frictionless unlisted sharing</strong> that turns every shared chart into a signup funnel.</p>
+    <h3>Primary user story</h3>
+    <p>"I'm learning a song. I paste or import the chords, drag them into place over the lyrics, mark it <em>Learning</em>, scribble 'watch the F change' on it, record myself once, and prop my phone up to play along with autoscroll. Later I filter my library to <em>Rusty</em> to see what needs brushing up, and send a friend a link to the chart."</p>
+  </section>
+
+  <!-- 2 -->
+  <section id="scope">
+    <h2><span class="num">02</span>Scope</h2>
+    <div class="h2title">In and out for v1</div>
+    <h4>In scope (v1)</h4>
+    <p>
+      <span class="pill in">Accounts / login</span>
+      <span class="pill in">Song CRUD</span>
+      <span class="pill in">Block editor (lyric / chord / bars / tab / picking)</span>
+      <span class="pill in">Drag chords, snap to syllable</span>
+      <span class="pill in">Chord library + diagrams</span>
+      <span class="pill in">Custom chord creator + auto-namer</span>
+      <span class="pill in">Click chord → diagram</span>
+      <span class="pill in">Transpose</span>
+      <span class="pill in">Tuning (full, any tuning) + capo</span>
+      <span class="pill in">Annotation layer (draw + post-its)</span>
+      <span class="pill in">Undo / redo / autosave</span>
+      <span class="pill in">Play mode + autoscroll</span>
+      <span class="pill in">Status / repertoire tracking</span>
+      <span class="pill in">Homepage grid, search, sort, collections</span>
+      <span class="pill in">Voice memos</span>
+      <span class="pill in">Import: ChordPro + screenshot</span>
+      <span class="pill in">Export: per-song + all (ChordPro)</span>
+      <span class="pill in">Unlisted sharing + save-a-copy</span>
+    </p>
+    <h4>Out of scope (deferred)</h4>
+    <p>
+      <span class="pill out">v2 · Visual click-a-grid tab editor</span>
+      <span class="pill out">v2 · Capo-aware transpose intelligence</span>
+      <span class="pill out">v2 · YouTube / audio → chord detection</span>
+      <span class="pill out">v2 · Other instruments (uke, piano, bass)</span>
+      <span class="pill out">v2 · Beat-synced autoscroll</span>
+      <span class="pill out">v2 · Setlists / gig mode</span>
+      <span class="pill out">v2 · Real-time collaboration</span>
+      <span class="pill out">v2 · Public/discoverable library</span>
+      <span class="pill out">v2 · PDF export (nice-to-have)</span>
+    </p>
+    <div class="callout">
+      <div class="lbl">Scope note</div>
+      <p>The tuning-aware chord engine <strong>is</strong> in v1 (data + logic). YouTube import is explicitly out — it was considered and cut. The screenshot importer replaces it as the "fill everything in automatically" feature.</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="principles">
+    <h2><span class="num">03</span>Design principles</h2>
+    <div class="h2title">Non-negotiables that shape every screen</div>
+    <ol class="list">
+      <li><strong>Structured content, freeform annotation — two separate layers.</strong> Music (lyrics, chords, tabs, patterns) is semantic and disciplined so it can transpose, reflow, and export. Drawings/post-its float on a separate canvas layer and never corrupt the content. This single split resolves most tension in the app.</li>
+      <li><strong>Chords are semantic, never pixel-pinned.</strong> A chord is always <em>name + position</em> (a syllable anchor or a bar slot), so transpose renames correctly and layouts reflow on any screen. Dragging feels free but always snaps to an anchor.</li>
+      <li><strong>Edit on desktop, play on phone.</strong> Editing (drag, draw) is a mouse task; playing is a propped-up-phone task. Two explicit modes: <strong>Edit</strong> (all handles/tools visible) and <strong>Play</strong> (big text, autoscroll, zero edit chrome).</li>
+      <li><strong>Black &amp; white, minimal, mainly black — with a single purple accent (<code>#6744b3</code>).</strong> The look &amp; feel takes cues from Spotify (dark, clean, card-based library; content-forward; generous spacing) <em>but is not a clone</em> — where Spotify uses a green accent, don't fret uses purple, and the identity is its own. Use the accent sparingly (active states, key actions, chord highlights), not as fill. No clutter; every screen earns its elements.</li>
+      <li><strong>All UI copy is lowercase, in a calm, reassuring voice.</strong> Every visible string — headings, buttons, labels, placeholders, empty states, errors, toasts, and the brand itself ("don't fret") — renders lowercase. Tone follows the name's promise: nothing to worry about. Errors don't panic ("couldn't save that — retrying"), empty states invite ("no songs yet. add your first one."), buttons say what happens ("save", "share", "add song"). This applies app-wide. This spec document itself is written normally for developer legibility, but <em>every string the end user sees is lowercase.</em></li>
+      <li><strong>Nothing is trapped.</strong> Everything exports to ChordPro. The user's work is always portable.</li>
+      <li><strong>Empty states are invitations, not voids.</strong> Every empty screen (no songs, blank song) tells the user exactly what to do next.</li>
+    </ol>
+  </section>
+
+  <!-- 4 -->
+  <section id="architecture">
+    <h2><span class="num">04</span>Core architecture</h2>
+    <div class="h2title">The block model — read this first</div>
+    <p class="lead">A <strong>Song</strong> is an ordered stack of <strong>Blocks</strong>. That's the whole engine. A full song, a bare riff, a chord progression, and a picking exercise are all the same entity — they just contain different blocks. Lyrics are optional.</p>
+
+    <h3>Block types</h3>
+    <table>
+      <tr><th>Block</th><th>Contains</th><th>Used for</th></tr>
+      <tr><td><code>LyricBlock</code></td><td>A line of lyric text + chords anchored to character offsets within it</td><td>Sung songs, chords-over-lyrics</td></tr>
+      <tr><td><code>ChordBarsBlock</code></td><td>Chords placed in bars/slots on a bare timeline (no lyrics)</td><td>Progressions, intros, chord-only songs</td></tr>
+      <tr><td><code>TabBlock</code></td><td>Monospaced 6-line ASCII tablature text</td><td>Riffs, solos, specific note runs</td></tr>
+      <tr><td><code>PickingPatternBlock</code></td><td>Reference to a reusable PickingPattern, applied over a chord/section</td><td>Fingerpicking (Travis picking, arpeggios)</td></tr>
+      <tr><td><code>SectionLabelBlock</code></td><td>A heading string (e.g. "Verse 1", "Chorus")</td><td>Structure/navigation within a song</td></tr>
+    </table>
+
+    <div class="callout">
+      <div class="lbl">Why this matters</div>
+      <p>Because lyrics are just one block type, "log a riff with no lyrics" needs <em>no special case</em> — you add a <code>TabBlock</code> or <code>ChordBarsBlock</code> and skip lyric blocks. The <code>ChordBarsBlock</code> exists specifically so chords have somewhere to live when there's no lyric text to anchor to. Both anchored chords and bar chords are the same semantic object, so transpose/export treat them identically.</p>
+    </div>
+
+    <h3>The two layers</h3>
+    <p><strong>Content layer</strong> — the ordered block stack above. Semantic, transposable, reflowable, exportable.</p>
+    <p><strong>Annotation layer</strong> — a freeform overlay of drawings and post-it notes, each <em>anchored to a block/line</em> (not to absolute canvas coordinates), so annotations move with the content they refer to when text reflows. Personal, optional, excluded from export by default. See <a href="#annotations">§10</a>.</p>
+  </section>
+
+  <!-- 5 -->
+  <section id="datamodel">
+    <h2><span class="num">05</span>Data model</h2>
+    <div class="h2title">Entities &amp; schemas</div>
+    <p>TypeScript-style definitions below are the source of truth for the DB schema and API. IDs are UUIDs. Timestamps are ISO strings.</p>
+
+    <h3>User</h3>
+<pre><code><span class="k">interface</span> User {
+  id: string;
+  email: string;
+  displayName: string;
+  createdAt: string;
+}</code></pre>
+
+    <h3>Song</h3>
+<pre><code><span class="k">interface</span> Song {
+  id: string;
+  ownerId: string;              <span class="c">// FK → User</span>
+  title: string;
+  artist: string | null;
+
+  <span class="c">// musical metadata (header)</span>
+  tuning: Tuning;               <span class="c">// see §7 — six open-string notes</span>
+  capo: number;                 <span class="c">// fret; 0 = no capo</span>
+  key: string | null;           <span class="c">// e.g. "D", "Am"</span>
+  bpm: number | null;
+  durationSeconds: number | null; <span class="c">// used to estimate autoscroll speed</span>
+
+  <span class="c">// repertoire</span>
+  status: <span class="s">'wishlist'</span> | <span class="s">'learning'</span> | <span class="s">'rusty'</span> | <span class="s">'solid'</span>;
+  lastPracticedAt: string | null;
+  notes: string;               <span class="c">// freeform text notes for the song</span>
+
+  <span class="c">// content</span>
+  blocks: Block[];             <span class="c">// ordered</span>
+  annotations: Annotation[];   <span class="c">// separate layer</span>
+  customVoicings: ChordVoicing[]; <span class="c">// per-song chord shape overrides</span>
+  voiceMemos: VoiceMemo[];
+
+  <span class="c">// organization</span>
+  collectionIds: string[];     <span class="c">// tags/folders, many-to-many</span>
+  sortIndex: number;           <span class="c">// for custom manual ordering</span>
+
+  <span class="c">// sharing</span>
+  visibility: <span class="s">'private'</span> | <span class="s">'unlisted'</span>;
+  shareToken: string | null;   <span class="c">// random, unguessable; null when private</span>
+  shareIncludesAnnotations: boolean;
+
+  createdAt: string;
+  updatedAt: string;
+}</code></pre>
+
+    <h3>Block (discriminated union)</h3>
+<pre><code><span class="k">type</span> Block =
+  | LyricBlock
+  | ChordBarsBlock
+  | TabBlock
+  | PickingPatternBlock
+  | SectionLabelBlock;
+
+<span class="k">interface</span> BlockBase { id: string; order: number; }
+
+<span class="k">interface</span> LyricBlock <span class="k">extends</span> BlockBase {
+  type: <span class="s">'lyric'</span>;
+  text: string;
+  chords: AnchoredChord[];     <span class="c">// chords sitting above this line</span>
+}
+<span class="k">interface</span> AnchoredChord {
+  id: string;
+  name: string;                <span class="c">// "D", "Gmaj7", "F#m" — semantic</span>
+  charIndex: number;           <span class="c">// offset into text.snap target</span>
+}
+
+<span class="k">interface</span> ChordBarsBlock <span class="k">extends</span> BlockBase {
+  type: <span class="s">'chordBars'</span>;
+  bars: Bar[];                 <span class="c">// e.g. [ [D], [G], [Em,G] ]</span>
+}
+<span class="k">interface</span> Bar { chords: string[]; }   <span class="c">// chord names in beat order</span>
+
+<span class="k">interface</span> TabBlock <span class="k">extends</span> BlockBase {
+  type: <span class="s">'tab'</span>;
+  lines: string[];             <span class="c">// 6 monospaced strings; labels derive from tuning</span>
+}
+
+<span class="k">interface</span> PickingPatternBlock <span class="k">extends</span> BlockBase {
+  type: <span class="s">'picking'</span>;
+  patternId: string;           <span class="c">// FK → PickingPattern</span>
+  overChord: string | null;    <span class="c">// chord the pattern is played over</span>
+}
+
+<span class="k">interface</span> SectionLabelBlock <span class="k">extends</span> BlockBase {
+  type: <span class="s">'section'</span>;
+  label: string;               <span class="c">// "Verse 1", "Chorus"</span>
+}</code></pre>
+
+    <h3>PickingPattern (reusable)</h3>
+<pre><code><span class="k">interface</span> PickingPattern {
+  id: string;
+  ownerId: string;
+  name: string;                <span class="c">// "Travis 4/4", "arpeggio up"</span>
+  <span class="c">// each step = one pluck; string 1(high E)–6(low E), finger p/i/m/a</span>
+  steps: { beat: number; string: number; finger: <span class="s">'p'</span>|<span class="s">'i'</span>|<span class="s">'m'</span>|<span class="s">'a'</span> }[];
+}</code></pre>
+
+    <h3>Chord voicings &amp; library</h3>
+<pre><code><span class="c">// A physical shape on the fretboard.</span>
+<span class="k">interface</span> ChordVoicing {
+  id: string;
+  name: string;                <span class="c">// resolved/assigned chord name</span>
+  <span class="c">// per string, low(6)→high(1): fret number, 0 = open, -1 = muted/x</span>
+  frets: number[];             <span class="c">// length 6</span>
+  fingers?: (number|null)[];   <span class="c">// optional 1–4 dots, length 6</span>
+  baseFret: number;            <span class="c">// for barre chords up the neck</span>
+  source: <span class="s">'library'</span> | <span class="s">'custom'</span>;
+}</code></pre>
+    <p>The built-in <strong>library</strong> ships standard-tuning voicings for common chords (the diagrams in your reference: D, G, Em, C, A, Am, etc., plus a broad set). <strong>Custom</strong> voicings are created via the chord creator and stored either globally (owner's custom library) or as a <code>Song.customVoicings</code> override. See resolution order in <a href="#chords">§6</a>.</p>
+
+    <h3>Annotation</h3>
+<pre><code><span class="k">interface</span> Annotation {
+  id: string;
+  kind: <span class="s">'draw'</span> | <span class="s">'note'</span>;
+  anchorBlockId: string;       <span class="c">// tied to a block/line, NOT canvas coords</span>
+  offset: { x: number; y: number }; <span class="c">// relative to the anchor</span>
+  <span class="c">// draw: SVG path data;  note: text + color</span>
+  paths?: string[];
+  text?: string;
+  color?: string;
+}</code></pre>
+
+    <h3>Collection &amp; VoiceMemo</h3>
+<pre><code><span class="k">interface</span> Collection {         <span class="c">// tag / folder; a song can be in many</span>
+  id: string; ownerId: string; name: string;
+}
+<span class="k">interface</span> VoiceMemo {
+  id: string; songId: string; url: string;
+  label: string | null; durationSeconds: number; createdAt: string;
+}</code></pre>
+
+    <h3>Tuning</h3>
+<pre><code><span class="c">// six open-string notes, low(6th)→high(1st)</span>
+<span class="k">type</span> Tuning = { openNotes: string[]; name: string };
+<span class="c">// Standard:  { openNotes:["E","A","D","G","B","E"], name:"Standard" }</span>
+<span class="c">// Drop D:    { openNotes:["D","A","D","G","B","E"], name:"Drop D" }</span></code></pre>
+  </section>
+
+  <!-- 6 -->
+  <section id="chords">
+    <h2><span class="num">06</span>Chord engine</h2>
+    <div class="h2title">Library, custom creator, auto-namer, diagrams, transpose</div>
+
+    <h3>Diagram resolution order</h3>
+    <p>When rendering a chord diagram for a chord named on a sheet, resolve in this order:</p>
+    <ol class="list">
+      <li><strong>Per-song custom override</strong> — if <code>Song.customVoicings</code> has a shape for this name, use it (this song's specific voicing).</li>
+      <li><strong>Owner's custom library</strong> — the user's saved custom shape for this name, if any.</li>
+      <li><strong>Built-in library</strong> — the standard-tuning default shape.</li>
+    </ol>
+    <p>Build this resolver as a single function <code>resolveVoicing(name, song) → ChordVoicing</code> used everywhere a diagram renders.</p>
+
+    <h3>Click chord → show diagram</h3>
+    <p>In both Edit and Play mode, tapping/clicking any chord name in a sheet opens its diagram (popover on desktop, bottom sheet on mobile). The diagram comes from the resolver above.</p>
+
+    <h3>Custom chord creator + auto-namer</h3>
+    <p>An interactive fretboard where the user taps dots (fret positions per string, plus open/muted markers). As they place dots, the app <strong>auto-names the chord</strong>:</p>
+    <ol class="list">
+      <li>Map each string's fret to a pitch using the song's <strong>tuning</strong> (open-string note + fret semitones). <em>This is the key line that makes it tuning-aware.</em></li>
+      <li>Collect the set of pitch classes played.</li>
+      <li>Match against chord formulas (major, minor, 7, maj7, m7, sus2, sus4, dim, aug, add9, 6, 9, slash/inversions…) to find the best name, including the lowest note for slash notation.</li>
+      <li>Display the resulting name; let the user accept or override it.</li>
+      <li>Save as a <code>ChordVoicing</code> (custom, global or per-song).</li>
+    </ol>
+    <div class="callout">
+      <div class="lbl">Reference</div>
+      <p>This exact "find a chord by its fingering" capability already exists in shipping apps (LinkeSOFT SongBook), so the algorithm is proven — it's a deterministic fret→note→formula match. Nothing experimental here.</p>
+    </div>
+
+    <h3>Hear a chord (play button)</h3>
+    <p>Every chord diagram has a <strong>play button</strong> that sounds the chord. This reuses the <em>same</em> fret→pitch mapping the auto-namer already computes (each string's open note from the song's tuning + fret semitones → pitch → frequency), so it is tuning-aware for free.</p>
+    <ol class="list">
+      <li>Resolve the chord's <code>ChordVoicing</code>, convert each non-muted string's pitch to a frequency.</li>
+      <li>Play through the browser's Web Audio. Preferred: <strong>Tone.js with a sampled acoustic-guitar instrument</strong> for realistic tone; oscillator synthesis is an acceptable fallback.</li>
+      <li><strong>Simulate a strum</strong>: stagger string onsets ~25ms low(6th)→high(1st); skip muted strings (<code>-1</code>).</li>
+      <li>Button appears on the chord diagram popover/bottom sheet (§6) and in the chord library browser.</li>
+    </ol>
+    <p><span class="pill out">v2</span> "play the progression" — sequence a <code>ChordBarsBlock</code> at the song's BPM. v1 is single-chord playback only.</p>
+
+    <h3>Transpose</h3>
+    <p>Transpose shifts every chord name by <em>n</em> semitones (respecting the key's sharp/flat preference). Because chords are semantic strings with positions, transposing is a pure rename over all <code>AnchoredChord.name</code> and <code>Bar.chords</code> values — anchors and layout are untouched. Diagrams re-resolve automatically. Provide up/down semitone controls and a "reset to original" action; store the transpose offset on the view, not destructively on the data (so the original chart is preserved).</p>
+  </section>
+
+  <!-- 7 -->
+  <section id="tuning">
+    <h2><span class="num">07</span>Tuning &amp; capo</h2>
+    <div class="h2title">Full tuning support (any tuning) + capo</div>
+
+    <h3>Tuning — the thorough version</h3>
+    <p>Tuning is <strong>song-level metadata stored as the six open-string notes</strong> (see <code>Tuning</code> in §5), not a display label. It is a real input to the chord engine:</p>
+    <ul>
+      <li>The <strong>auto-namer</strong> reads <code>song.tuning.openNotes</code> as its reference when converting frets → pitches, so it names chords correctly in <em>any</em> tuning (Standard, Drop D, DADGAD, Open G, etc.), not just EADGBE.</li>
+      <li><strong>Tab blocks</strong> derive their left-hand string labels from the tuning (Drop D's bottom line reads <code>D|</code>, not <code>E|</code>).</li>
+      <li>Tuning is included in <strong>export</strong> (ChordPro directive) so shared/exported songs carry it.</li>
+    </ul>
+    <h4>Presets + custom</h4>
+    <p>Offer presets and a custom six-string entry: <em>Standard (EADGBE), Drop D (DADGBE), DADGAD, Open G (DGDGBD), Open D (DADF#AD), Half-step down (Eb Ab Db Gb Bb Eb).</em> Presets cover the vast majority; custom catches the rest.</p>
+    <div class="callout warn">
+      <div class="lbl">Implementation order</div>
+      <p>Store real tunings (six notes) from day one — retrofitting later is painful. The auto-namer must consume the tuning variable from the start (do <strong>not</strong> hardcode EADGBE anywhere). Library <em>diagrams</em> remain standard-tuning shapes; alt-tuning songs rely on custom voicings for their diagrams, which is fine.</p>
+    </div>
+
+    <h3>Capo</h3>
+    <p>Capo is a simple integer (fret, 0 = none), shown on the sheet as "Capo: N". It is a display value in v1. <span class="pill out">v2</span> capo-aware transpose (playing in a higher key with easier open shapes) is deferred — do not build it now, but keep <code>capo</code> in the model so it exports and displays.</p>
+  </section>
+
+  <!-- 8 -->
+  <section id="editor">
+    <h2><span class="num">08</span>Song editor (desktop)</h2>
+    <div class="h2title">Edit mode</div>
+    <p>The editor is a desktop-first experience with an explicit <strong>Edit / Play</strong> mode toggle. Edit mode shows all handles and tools; Play mode hides them (see §9).</p>
+
+    <h3>Layout</h3>
+    <ul>
+      <li><strong>Metadata header</strong> — title, artist, tuning (preset picker + custom), capo, key, BPM, duration. All optional, quietly styled.</li>
+      <li><strong>Block body</strong> — the ordered block stack, each block inline-editable.</li>
+      <li><strong>"+ Add block" affordance</strong> — persistent, opens a menu: <em>Lyric line · Chords (bars) · Tab block · Picking pattern · Section label</em>.</li>
+      <li><strong>Annotation tools</strong> — draw + post-it (see §10).</li>
+      <li><strong>Toolbar</strong> — transpose ± , mode toggle, undo/redo, share, export.</li>
+    </ul>
+
+    <h3>Adding &amp; editing chords over lyrics</h3>
+    <ul>
+      <li>Add a chord to a <code>LyricBlock</code>, then <strong>drag it above the line</strong>. On drop it <strong>snaps to the nearest character/syllable</strong> and stores that <code>charIndex</code> — it never lands at a free pixel. This keeps drag feeling free while staying semantic.</li>
+      <li>Editing a chord name is inline; renaming re-resolves its diagram.</li>
+    </ul>
+
+    <h3>Empty base of a new song</h3>
+    <p>A fresh song shows the metadata header + an empty state offering the block choices (<em>Add lyric line · Add chords · Add tab</em>), <strong>or</strong> defaults to one focused, trivially-deletable lyric line. Do not hard-assume lyrics — many songs are riffs or progressions. Optionally offer three starting paths: blank · import from screenshot · verse/chorus skeleton.</p>
+
+    <h3>Undo / redo / autosave</h3>
+    <p>Freeform drag-and-draw editing makes accidental changes easy, so this is first-class: a proper undo/redo stack covering block edits, chord moves, and annotations; debounced autosave with a subtle "saved" indicator. Plan this into the state layer from the start, not as a retrofit.</p>
+  </section>
+
+  <!-- 9 -->
+  <section id="play">
+    <h2><span class="num">09</span>Play mode &amp; autoscroll</h2>
+    <div class="h2title">Phone-first, read-only</div>
+    <p>Play mode is what you use with the phone propped up. It renders the same content, big and clean, with <strong>no edit handles</strong>.</p>
+    <ul>
+      <li><strong>Large readable text</strong>, adjustable font size (persisted per user).</li>
+      <li><strong>Autoscroll</strong>: a big start/stop control and an adjustable speed. Speed can be <em>estimated from <code>durationSeconds</code></em> — if the user enters song length, compute scroll rate from content height ÷ duration. Manual fine-tune always available. <span class="pill out">v2</span> beat-synced scroll.</li>
+      <li><strong>Click chord → diagram</strong> works here (bottom sheet on mobile).</li>
+      <li><strong>Transpose &amp; capo controls</strong> exposed (data already present).</li>
+      <li><strong>Annotations</strong> visible, with a toggle to hide.</li>
+      <li>Keep the screen awake while playing (wake lock).</li>
+    </ul>
+  </section>
+
+  <!-- 10 -->
+  <section id="annotations">
+    <h2><span class="num">10</span>Annotation layer</h2>
+    <div class="h2title">Freeform, block-anchored, separate from content</div>
+    <p>A canvas overlay on top of the content layer for personal marks. Two kinds: <strong>draw</strong> (freehand SVG paths) and <strong>note</strong> (small post-it with text + color). Tools live in Edit mode.</p>
+    <ul>
+      <li>Each annotation is <strong>anchored to a block/line</strong> via <code>anchorBlockId</code> + a relative <code>offset</code> — <em>not</em> absolute canvas coordinates. When text reflows (font size change, narrow screen), the annotation moves with the block it refers to.</li>
+      <li>Annotations are <strong>excluded from export by default</strong> and <strong>hidden on shared views by default</strong>, with a per-share opt-in (<code>shareIncludesAnnotations</code>).</li>
+      <li>They never affect transpose, reflow, or the content model. This isolation is the whole point of the two-layer design.</li>
+    </ul>
+  </section>
+
+  <!-- 11 -->
+  <section id="homepage">
+    <h2><span class="num">11</span>Homepage &amp; library</h2>
+    <div class="h2title">The song grid</div>
+    <h3>Logged-out landing</h3>
+    <p>Minimal: small centered logo + app name ("don't fret") + the <strong>slogan</strong> + a sign in / sign up action. Nothing else. Black background. All lowercase.</p>
+    <p>Homepage slogan (exact copy): <em style="color:var(--accent);">"forgot how it goes? don't fret!"</em></p>
+    <h3>Logged-in home</h3>
+    <ul>
+      <li><strong>Song grid</strong> — cards showing title, artist, a <strong>status badge</strong>, and last-practiced date.</li>
+      <li><strong>Add</strong> → opens a blank song in the editor. (Add is song-level only; block types are chosen <em>inside</em> the editor — do not fragment "Add" into add-tab/add-song.)</li>
+      <li><strong>Import</strong> → screenshot or ChordPro (see §13).</li>
+      <li><strong>Search</strong> — a search bar over title/artist/notes. Required; it's the first thing that hurts past ~30 songs.</li>
+      <li><strong>Sort</strong> — date created, date added, custom (manual drag order via <code>sortIndex</code>), alphabetical, artist, status.</li>
+      <li><strong>Collections</strong> — tag-style folders; a song can belong to several (doubles as setlists later). Filter the grid by collection.</li>
+      <li><strong>Status filter</strong> — quick filter chips (All / Wishlist / Learning / Rusty / Solid).</li>
+      <li><strong>Empty state (zero songs)</strong> — a friendly "Add your first song" prompt, not a blank grid.</li>
+    </ul>
+  </section>
+
+  <!-- 12 -->
+  <section id="status">
+    <h2><span class="num">12</span>Repertoire &amp; status</h2>
+    <div class="h2title">The tracker that makes this more than a viewer</div>
+    <p>Every song has a <code>status</code>: <strong>Wishlist → Learning → Rusty → Solid</strong>, plus <code>lastPracticedAt</code>. This is the differentiator.</p>
+    <ul>
+      <li><strong>Wishlist absorbs the "want to learn" list</strong> — it's just the home grid filtered to <code>status = wishlist</code>. No separate notes silo needed.</li>
+      <li>A song can be created as a <strong>bare title on the wishlist</strong> (no chart yet) and filled in later.</li>
+      <li>Status shows as a badge on each card and is a sort/filter dimension.</li>
+      <li>Optional gentle "gone stale" surfacing for <em>Rusty</em> songs (by <code>lastPracticedAt</code>).</li>
+    </ul>
+  </section>
+
+  <!-- 13 -->
+  <section id="import">
+    <h2><span class="num">13</span>Import</h2>
+    <div class="h2title">Screenshot &amp; ChordPro</div>
+
+    <h3>Screenshot → chords + lyrics (primary "auto-fill" feature)</h3>
+    <p>User uploads a screenshot of a chords-over-lyrics sheet (e.g. from Ultimate Guitar). The app returns a fully populated song.</p>
+    <ol class="list">
+      <li><strong>Primary method — vision LLM.</strong> Send the image to a vision-capable model (Claude API) with a prompt to return <strong>ChordPro</strong> directly (chords inline in <code>[ ]</code> brackets at the right syllables). The model reads the 2-D layout — chord tokens sitting above specific syllables — and resolves alignment in one shot. These sheets are monospaced and clean, so accuracy is high.</li>
+      <li><strong>Fallback — OCR + positional parser.</strong> Tesseract to extract tokens; classify chord tokens via a chord regex (<code>^[A-G][#b]?(m|maj|min|sus|dim|aug|add|[0-9/])*$</code>); map each chord's x-position to the nearest lyric character on the line below.</li>
+      <li>Parse the resulting ChordPro into the block model (§5). Land the user in the editor to fix any misses.</li>
+    </ol>
+
+    <h3>ChordPro file import</h3>
+    <p>Accept <code>.cho</code>/<code>.crd</code>/<code>.pro</code>/<code>.txt</code> ChordPro files → parse to blocks. This is the interoperability path with every other songbook app.</p>
+    <div class="callout warn">
+      <div class="lbl">Keep imports private</div>
+      <p>Imported content (screenshots of copyrighted arrangements/lyrics) must be stored <strong>private-to-the-user</strong>. Do not aggregate imported songs into any shared/public surface. See §17.</p>
+    </div>
+  </section>
+
+  <!-- 14 -->
+  <section id="export">
+    <h2><span class="num">14</span>Export</h2>
+    <div class="h2title">Per-song &amp; export-all</div>
+    <ul>
+      <li><strong>Per-song export</strong> and <strong>export-all</strong> (whole library), both to <strong>ChordPro</strong>. This is just serialization of the block model — reuse it as the internal transport for sharing/copy too.</li>
+      <li>Export includes metadata directives: title, artist, key, capo, tempo, tuning. Tab blocks serialize inside <code>{start_of_tab}…{end_of_tab}</code>.</li>
+      <li>Annotations are excluded from export by default.</li>
+      <li><span class="pill out">v2</span> PDF export (print-friendly sheet).</li>
+    </ul>
+    <p>"Export everything" is cheap to build and earns user trust that their work isn't locked in — ship it in v1.</p>
+  </section>
+
+  <!-- 15 -->
+  <section id="sharing">
+    <h2><span class="num">15</span>Sharing</h2>
+    <div class="h2title">Unlisted links, read-only, save-a-copy</div>
+    <ul>
+      <li><strong>Visibility per song</strong>: <code>private</code> (default) or <code>unlisted</code>. Unlisted = anyone with the link can view; not indexed, not in any public directory. No fully-public/discoverable mode in v1.</li>
+      <li><strong>Unguessable token URL</strong>: shared songs live at <code>/s/{shareToken}</code> where the token is random (not a sequential ID — sequential IDs let people walk the numbers). Generate on first share.</li>
+      <li><strong>Revocable</strong>: toggling back to private, or "regenerate link", invalidates the old URL.</li>
+      <li><strong>No login required to view</strong> a shared link. The public route renders <strong>Play mode only</strong> — read-only, with autoscroll, click-chord-to-diagram, transpose. No edit handles, no delete.</li>
+      <li><strong>Annotations on share</strong>: hidden by default; per-share opt-in via <code>shareIncludesAnnotations</code>.</li>
+      <li><strong>Save a copy (fork)</strong>: logged-in viewers get a "Save a copy" button that clones the song into their library; logged-out viewers get a signup prompt. This is the growth loop.</li>
+      <li><strong>Takedown path</strong>: a way to report/remove a shared song (required once hosting others' content — see §17).</li>
+      <li><strong>"Made with don't fret"</strong> footer on shared pages — every share is a signup funnel.</li>
+    </ul>
+  </section>
+
+  <!-- 16 -->
+  <section id="auth">
+    <h2><span class="num">16</span>Accounts</h2>
+    <div class="h2title">Login &amp; ownership</div>
+    <ul>
+      <li>Email-based auth (magic link or email+password; OAuth optional). Use the stack's built-in auth (see §18).</li>
+      <li>Every song, collection, custom voicing, picking pattern, and voice memo is owned by a user; enforce ownership at the data layer (row-level security).</li>
+      <li>The only unauthenticated read path is a valid <code>shareToken</code> resolving to an <code>unlisted</code> song.</li>
+    </ul>
+  </section>
+
+  <!-- 17 -->
+  <section id="legal">
+    <h2><span class="num">17</span>Legal guardrails</h2>
+    <div class="h2title">Because it hosts others' content</div>
+    <div class="callout warn">
+      <div class="lbl">Read before shipping sharing</div>
+      <p>While purely private, storing imported copyrighted arrangements/lyrics is low risk. The moment pages are publicly reachable by link, the app is a platform hosting shared copyrighted material. Mitigations, all in v1:</p>
+    </div>
+    <ul>
+      <li>Sharing is <strong>unlisted only</strong> — never indexed, never in a public directory.</li>
+      <li>Imported content stays <strong>private-to-the-user</strong>; it is not aggregated anywhere.</li>
+      <li>A <strong>takedown/report path</strong> exists on shared songs.</li>
+      <li>No public/discoverable library in v1 (that would need real moderation).</li>
+    </ul>
+  </section>
+
+  <!-- 18 -->
+  <section id="stack">
+    <h2><span class="num">18</span>Suggested tech stack</h2>
+    <div class="h2title">A pragmatic default (adjust as you prefer)</div>
+    <table>
+      <tr><th>Layer</th><th>Choice</th><th>Why</th></tr>
+      <tr><td>Frontend</td><td>React + TypeScript, Vite</td><td>Type-safe block model; fast dev</td></tr>
+      <tr><td>Styling</td><td>Tailwind CSS</td><td>Black/white minimal system, fast</td></tr>
+      <tr><td>Editor state</td><td>Zustand or Redux + a command/undo stack</td><td>First-class undo/redo &amp; autosave</td></tr>
+      <tr><td>Backend / DB / Auth / Storage</td><td>Supabase (Postgres + Auth + Storage + RLS)</td><td>One service covers auth, DB, row-level ownership, and voice-memo file storage</td></tr>
+      <tr><td>ChordPro parse/serialize</td><td><code>chordsheetjs</code> (verify current version)</td><td>Mature ChordPro library; don't hand-roll</td></tr>
+      <tr><td>Chord diagrams</td><td>Custom SVG renderer from <code>ChordVoicing</code></td><td>Full control incl. custom voicings/barre</td></tr>
+      <tr><td>Screenshot import</td><td>Anthropic API (vision) → ChordPro; Tesseract.js fallback</td><td>Layout-aware extraction</td></tr>
+      <tr><td>Chord audio</td><td>Tone.js + sampled acoustic-guitar instrument</td><td>Realistic "hear this chord" playback; Web Audio fallback</td></tr>
+      <tr><td>Deploy</td><td>Vercel (frontend) + Supabase (backend)</td><td>Simple, scales, cheap to start</td></tr>
+    </table>
+    <p class="lead" style="font-size:14px;color:var(--ink-faint);">Claude Code should confirm current library versions/APIs before pinning them — this list is a starting point, not a lockfile.</p>
+  </section>
+
+  <!-- 19 -->
+  <section id="chordpro">
+    <h2><span class="num">19</span>ChordPro reference</h2>
+    <div class="h2title">The interchange format</div>
+    <p>ChordPro is the lingua franca of songbook apps — adopting it gives instant import/export interoperability. Chords are inline in square brackets; metadata is in directives; tabs in a tab environment.</p>
+<pre><code><span class="c">{title: Spring Into Summer}</span>
+<span class="c">{artist: Lizzy McAlpine}</span>
+<span class="c">{key: D}  {tempo: 92}  {capo: 0}</span>
+<span class="c">{tuning: E A D G B E}</span>
+
+<span class="c">{start_of_verse: Verse 1}</span>
+[D]Spring in[G]to summer, and the [D]winter's [G]gone
+[D]Try to hold [G]onto it, but the [D]current's too [G]strong
+<span class="c">{end_of_verse}</span>
+
+<span class="c">{start_of_tab: Intro riff}</span>
+e|-----0-----0-----|
+B|---3-----3-------|
+G|-0-----0-----0---|
+<span class="c">{end_of_tab}</span></code></pre>
+    <p>Map: <code>{title}/{artist}/{key}/{tempo}/{capo}/{tuning}</code> → Song metadata; <code>[X]word</code> → <code>AnchoredChord</code> at that char index; <code>{start_of_tab}…{end_of_tab}</code> → <code>TabBlock</code>; section directives → <code>SectionLabelBlock</code>.</p>
+  </section>
+
+  <!-- 20 -->
+  <section id="buildplan">
+    <h2><span class="num">20</span>Build plan</h2>
+    <div class="h2title">Phased, step by step — for Claude Code</div>
+    <p>Build in order. Each phase ends with a testable milestone (Definition of Done). Do not start a phase before the prior one's DoD is met. Ship a walkable app early (Phases 0–2) and layer features on.</p>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P0</span><span class="p-t">Project setup</span><span class="p-goal">foundation</span></div>
+      <div class="body">
+        <ul>
+          <li>Scaffold React + TS + Vite + Tailwind. Set up the black/white design tokens (one accent).</li>
+          <li>Stand up Supabase: project, Postgres, Auth, Storage bucket for voice memos.</li>
+          <li>Implement email auth + protected routes. Logged-out landing (logo + name + sign in).</li>
+          <li>Set up Row-Level Security so users only read/write their own rows.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a user can sign up, log in, and land on an (empty) home screen; RLS verified.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P1</span><span class="p-t">Data model + persistence</span><span class="p-goal">schema</span></div>
+      <div class="body">
+        <ul>
+          <li>Create all tables/columns per §5 (User, Song, Blocks stored as ordered JSON or child rows, PickingPattern, ChordVoicing, Annotation, Collection, VoiceMemo).</li>
+          <li>Decide block storage: JSON <code>blocks</code> column on Song is simplest and fine for v1.</li>
+          <li>CRUD API for songs; ownership enforced.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> songs can be created/read/updated/deleted via the app, persisted, and scoped to the owner.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P2</span><span class="p-t">Core editor: lyric + chord blocks</span><span class="p-goal">the heart</span></div>
+      <div class="body">
+        <ul>
+          <li>Song editor shell with metadata header + block body + "Add block" menu.</li>
+          <li>Implement <code>LyricBlock</code> and <code>AnchoredChord</code>: type lyrics, add chords, <strong>drag chord → snap to nearest character</strong>.</li>
+          <li>Implement the <strong>undo/redo stack + debounced autosave</strong> now (not later).</li>
+          <li>New-song empty base (focused deletable lyric line).</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a user can build a chords-over-lyrics chart by dragging chords onto syllables, and it autosaves with working undo/redo.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P3</span><span class="p-t">Chord engine</span><span class="p-goal">diagrams + naming</span></div>
+      <div class="body">
+        <ul>
+          <li>Ship the built-in standard-tuning chord <strong>library</strong> + SVG diagram renderer from <code>ChordVoicing</code> (open/muted markers, finger dots, barre).</li>
+          <li><code>resolveVoicing(name, song)</code> with the custom → override → library order.</li>
+          <li><strong>Click chord → diagram</strong> (popover/bottom sheet).</li>
+          <li><strong>Custom chord creator</strong>: tap-a-fretboard UI + <strong>auto-namer</strong> (fret→pitch→formula match). Save as custom voicing (global or per-song).</li>
+          <li><strong>Transpose</strong> (non-destructive offset; renames all chord strings; re-resolves diagrams).</li>
+          <li><strong>Hear-a-chord play button</strong> (Tone.js sampled guitar), reusing the fret→pitch mapping; strum stagger ~25ms low→high, skip muted strings. On the diagram + library browser.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> clicking any chord shows the right diagram and can play its sound; a user can draw a custom shape and the app names it; transpose works end to end.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P4</span><span class="p-t">Tuning + capo</span><span class="p-goal">any tuning</span></div>
+      <div class="body">
+        <ul>
+          <li>Tuning stored as six open notes; preset picker + custom entry in the header.</li>
+          <li>Wire tuning into the auto-namer as the pitch reference (remove any hardcoded EADGBE).</li>
+          <li>Capo field + "Capo: N" display.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> the auto-namer names shapes correctly in Drop D / DADGAD; capo shows on the sheet.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P5</span><span class="p-t">Play mode + autoscroll</span><span class="p-goal">phone</span></div>
+      <div class="body">
+        <ul>
+          <li>Explicit Edit/Play toggle. Play mode: big text, no edit chrome, font-size control, wake lock.</li>
+          <li>Autoscroll start/stop + speed; estimate speed from <code>durationSeconds</code> when set.</li>
+          <li>Play mode responsive/optimized for phone; click-chord-to-diagram works here.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a chart plays on a phone with adjustable autoscroll and readable chords.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P6</span><span class="p-t">Remaining block types</span><span class="p-goal">tabs + picking</span></div>
+      <div class="body">
+        <ul>
+          <li><code>ChordBarsBlock</code> (chords with no lyrics), <code>TabBlock</code> (monospaced 6-line text; labels from tuning), <code>SectionLabelBlock</code>.</li>
+          <li><code>PickingPattern</code> object + editor (PIMA / string-per-beat grid) + <code>PickingPatternBlock</code> rendering as a beat grid over a chord.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a lyric-less riff (tab only) and a fingerpicked song (chord + pattern) can both be fully logged.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P7</span><span class="p-t">Annotation layer</span><span class="p-goal">freeform</span></div>
+      <div class="body">
+        <ul>
+          <li>Overlay canvas with draw + post-it tools (Edit mode).</li>
+          <li>Anchor each annotation to a block/line (relative offset), reflow-safe.</li>
+          <li>Visibility toggle in Play mode; excluded from export by default.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a drawing/note stays attached to its line after a font-size change, and never affects transpose or layout.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P8</span><span class="p-t">Homepage &amp; repertoire</span><span class="p-goal">library</span></div>
+      <div class="body">
+        <ul>
+          <li>Song grid with status badges + last-practiced. Add / Import buttons.</li>
+          <li>Search; sort (created/added/custom/alpha/artist/status); status filter chips.</li>
+          <li>Collections (many-to-many) + filter by collection.</li>
+          <li>Status field on songs; wishlist = filtered view; create-as-bare-title.</li>
+          <li>Empty state for zero songs.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a user with many songs can search, sort, filter by status/collection, and manage repertoire.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P9</span><span class="p-t">Voice memos</span><span class="p-goal">audio</span></div>
+      <div class="body">
+        <ul>
+          <li>Record/upload audio to Storage; attach to a song; list + playback + delete.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a user can record a memo on a song and play it back later.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P10</span><span class="p-t">Import / Export</span><span class="p-goal">interop</span></div>
+      <div class="body">
+        <ul>
+          <li>ChordPro import (<code>chordsheetjs</code>) → blocks. ChordPro export (per-song + export-all), incl. tuning/capo directives + tab environments.</li>
+          <li>Screenshot import: vision-LLM → ChordPro (primary) with OCR+positional fallback; land in editor to fix.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a UG screenshot becomes an editable chart, and any song round-trips through ChordPro export/import.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P11</span><span class="p-t">Sharing</span><span class="p-goal">growth loop</span></div>
+      <div class="body">
+        <ul>
+          <li>visibility flag + random <code>shareToken</code>; public route <code>/s/{token}</code> rendering read-only Play mode (no auth).</li>
+          <li>Revoke / regenerate link. Annotation-on-share toggle.</li>
+          <li>Save-a-copy (fork) for viewers; signup prompt for logged-out. "Made with don't fret" footer.</li>
+          <li>Report/takedown path.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> a link opens a read-only chart for a logged-out user, can be forked, and can be revoked.</div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="head"><span class="p-n">P12</span><span class="p-t">Polish</span><span class="p-goal">finish</span></div>
+      <div class="body">
+        <ul>
+          <li>Black/white theme pass, all empty states, delete safety (trash/undo), mobile QA, keyboard focus, reduced-motion.</li>
+          <li>Verify RLS + the only-unauth-path-is-valid-token invariant.</li>
+        </ul>
+        <div class="dod"><b>Done when:</b> the app is consistent, safe to mis-tap in, and clean on phone and desktop.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 -->
+  <section id="naming">
+    <h2><span class="num">21</span>Name shortlist</h2>
+    <div class="h2title">Name: decided — <span style="color:var(--accent);">don't fret</span></div>
+    <p>The name is locked to <strong style="color:var(--accent);">don't fret</strong> (all lowercase). It's a double-meaning pun — <em>fret</em> (the guitar part) and <em>fret</em> (to worry) — so the name itself makes the product's promise: you won't lose your songs. Homepage slogan: <em>"forgot how it goes? don't fret!"</em>. Alternatives considered, kept here for the record:</p>
+    <table>
+      <tr><th>Name</th><th>Angle</th><th>Note</th></tr>
+      <tr><td>Fretbook</td><td>guitar + book</td><td>Clearest literal fusion; the safe, obvious option</td></tr>
+      <tr><td><strong>Woodshed</strong></td><td>musician slang for practicing</td><td>Most on-theme for a <em>learning/repertoire</em> app; distinctive</td></tr>
+      <tr><td>Chordially</td><td>pun on "cordially"</td><td>Warm, clever, chord-rooted</td></tr>
+      <tr><td>Fretly</td><td>modern SaaS</td><td>Friendly, brandable</td></tr>
+      <tr><td>Songshelf / Songkeep</td><td>library vibe</td><td>Storage-forward</td></tr>
+      <tr><td>Riffbook / Strumbook</td><td>guitar + book</td><td>Playful variants</td></tr>
+      <tr><td>Capo / Plectrum / Barre</td><td>single-word gear</td><td>Minimal; "Barre" doubles as a bar/barre pun</td></tr>
+    </table>
+    <p>Chosen: <strong style="color:var(--accent);">don't fret</strong> — it uniquely carries both the guitar reference and the emotional promise, which none of the alternatives do.</p>
+  </section>
+
+  <div class="foot">
+    don't fret build specification · v1 · Guitar-only · Black &amp; white · Hand this document to Claude Code and build phase by phase (§20). Start with §4 (block model) and §5 (data model) — everything else derives from them.
+  </div>
+</main>
+</div>
+</body>
+</html>
