@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from 'uuid';
 import { supabase } from './supabase';
 import { STANDARD_TUNING, type Song } from '../types';
 
@@ -97,6 +98,7 @@ export async function createSong(patch: Partial<Song> = {}): Promise<Song> {
     title: 'untitled song',
     tuning: STANDARD_TUNING,
     status: 'wishlist',
+    blocks: [{ id: uuidv4(), order: 0, type: 'lyric', text: '', chords: [] }],
     ...songPatchToRow(patch),
   };
   const { data, error } = await supabase.from('songs').insert(row).select().single();

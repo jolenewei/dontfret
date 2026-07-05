@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
+import { useHistory } from '../hooks/useHistory';
+import { LyricLineBlock } from '../components/editor/LyricLineBlock';
+import type { Block, LyricBlock } from '../types';
 
-// Placeholder editor shell for P1 (data persistence). The full block
-// editor (metadata header, block stack, drag-to-snap chords, undo/redo)
-// lands in P2 — this just proves songs read/write/delete end to end.
+type SaveStatus = 'idle' | 'saving' | 'saved';
+
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -19,7 +22,55 @@ export function SongEditorPage() {
     } else {
       setLoaded(true);
     }
-  }, [song, fetchSongs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const blocksHistory = useHistory<Block[]>(song?.blocks ?? []);
+  const justLoadedRef = useRef(true);
+  const [newestBlockId, setNewestBlockId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+
+  // Load (or reload) the working copy whenever we land on a different song.
+  useEffect(() => {
+    if (song) {
+      blocksHistory.reset(song.blocks);
+      justLoadedRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [song?.id]);
+
+  // Debounced autosave — skips the run right after a reset/load.
+  useEffect(() => {
+    if (justLoadedRef.current) {
+      justLoadedRef.current = false;
+      return;
+    }
+    if (!song) return;
+    setSaveStatus('saving');
+    const timeout = setTimeout(async () => {
+      await editSong(song.id, { blocks: blocksHistory.value });
+      setSaveStatus('saved');
+    }, 800);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocksHistory.value]);
+
+  // Cmd/Ctrl+Z / Shift+Z for undo/redo, but let native input undo win
+  // while focus is inside a text field.
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const tag = (document.activeElement?.tagName ?? '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      const isMod = e.metaKey || e.ctrlKey;
+      if (!isMod || e.key.toLowerCase() !== 'z') return;
+      e.preventDefault();
+      if (e.shiftKey) blocksHistory.redo();
+      else blocksHistory.undo();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!loaded) {
     return <div className="flex h-screen items-center justify-center text-ink-faint text-sm">loading…</div>;
@@ -42,15 +93,53 @@ export function SongEditorPage() {
     navigate('/home');
   }
 
+  function updateBlock(updated: Block) {
+    blocksHistory.set(blocksHistory.value.map((b) => (b.id === updated.id ? updated : b)));
+  }
+
+  function deleteBlock(blockId: string) {
+    blocksHistory.set(
+      blocksHistory.value.filter((b) => b.id !== blockId).map((b, i) => ({ ...b, order: i }))
+    );
+  }
+
+  function addLyricLine() {
+    const block: LyricBlock = { id: uuidv4(), order: blocksHistory.value.length, type: 'lyric', text: '', chords: [] };
+    blocksHistory.set([...blocksHistory.value, block]);
+    setNewestBlockId(block.id);
+  }
+
   return (
     <div className="min-h-screen bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
         <button onClick={() => navigate('/home')} className="text-sm text-ink-faint hover:text-ink">
           ← back
         </button>
-        <button onClick={handleDelete} className="text-xs text-ink-faint hover:text-warn">
-          delete song
-        </button>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1 text-xs">
+            <button
+              onClick={blocksHistory.undo}
+              disabled={!blocksHistory.canUndo}
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
+            >
+              undo
+            </button>
+            <button
+              onClick={blocksHistory.redo}
+              disabled={!blocksHistory.canRedo}
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
+            >
+              redo
+            </button>
+          </div>
+          <span className="w-12 text-xs text-ink-faint">
+            {saveStatus === 'saving' ? 'saving…' : saveStatus === 'saved' ? 'saved' : ''}
+          </span>
+          <button onClick={handleDelete} className="text-xs text-ink-faint hover:text-warn">
+            delete song
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto max-w-2xl px-6 py-10">
@@ -64,12 +153,30 @@ export function SongEditorPage() {
           value={song.artist ?? ''}
           onChange={(e) => editSong(song.id, { artist: e.target.value })}
           placeholder="artist"
-          className="mb-8 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
+          className="mb-10 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
         />
 
-        <p className="text-sm text-ink-faint">
-          the block editor (lyrics, chords, tabs, picking patterns) lands in the next build phase.
-        </p>
+        <div>
+          {blocksHistory.value.map((block) =>
+            block.type === 'lyric' ? (
+              <LyricLineBlock
+                key={block.id}
+                block={block}
+                onChange={updateBlock}
+                onDelete={() => deleteBlock(block.id)}
+                autoFocus={block.id === newestBlockId}
+              />
+            ) : (
+              <p key={block.id} className="mb-3 text-xs text-ink-faint">
+                ({block.type} blocks arrive in a later build phase)
+              </p>
+            )
+          )}
+        </div>
+
+        <button onClick={addLyricLine} className="mt-2 text-xs text-ink-faint hover:text-accent">
+          + add lyric line
+        </button>
       </main>
     </div>
   );
