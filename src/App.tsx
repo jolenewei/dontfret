@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
+import { SongEditorPage } from './pages/SongEditorPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -12,6 +13,14 @@ function App() {
         element={
           <ProtectedRoute>
             <HomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/song/:id"
+        element={
+          <ProtectedRoute>
+            <SongEditorPage />
           </ProtectedRoute>
         }
       />
