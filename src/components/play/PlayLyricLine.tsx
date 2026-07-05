@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { AnchoredChord, LyricBlock } from '../../types';
+import type { LyricBlock } from '../../types';
+import type { ChordTarget } from '../../types/chordTarget';
 import { transposeChordName } from '../../lib/chordEngine/chordName';
 
 interface Props {
   block: LyricBlock;
   transposeOffset: number;
   fontSize: number;
-  onChordClick: (chord: AnchoredChord, rect: DOMRect) => void;
+  onChordClick: (target: ChordTarget, rect: DOMRect) => void;
 }
 
 // Read-only rendering of a lyric line for Play mode — no drag handles,
@@ -40,7 +41,7 @@ export function PlayLyricLine({ block, transposeOffset, fontSize, onChordClick }
             <button
               key={chord.id}
               style={{ left: Math.min(chord.charIndex, block.text.length) * charWidth, fontSize: fontSize * 0.75 }}
-              onClick={(e) => onChordClick(chord, e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => onChordClick({ kind: 'lyric', blockId: block.id, chordId: chord.id }, e.currentTarget.getBoundingClientRect())}
               className="absolute top-0 rounded px-1 font-mono font-semibold text-accent hover:bg-panel-2"
             >
               {displayName}
@@ -50,7 +51,7 @@ export function PlayLyricLine({ block, transposeOffset, fontSize, onChordClick }
       </div>
 
       <p className="font-mono text-ink" style={{ fontSize }}>
-        {block.text || ' '}
+        {block.text || ' '}
       </p>
     </div>
   );

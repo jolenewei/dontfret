@@ -3,28 +3,31 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
 import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
+import { usePickingPatternStore } from '../store/usePickingPatternStore';
 import { useHistory } from '../hooks/useHistory';
 import { LyricLineBlock } from '../components/editor/LyricLineBlock';
+import { ChordBarsBlockEditor } from '../components/editor/ChordBarsBlockEditor';
+import { TabBlockEditor } from '../components/editor/TabBlockEditor';
+import { PickingPatternBlockEditor } from '../components/editor/PickingPatternBlockEditor';
+import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockEditor';
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
-import type { AnchoredChord, Block, LyricBlock } from '../types';
+import type { Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
+import type { ChordTarget } from '../types/chordTarget';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
 
-interface OpenPopover {
-  blockId: string;
-  chordId: string;
-  rect: DOMRect;
-}
+type OpenPopover = ChordTarget & { rect: DOMRect };
 
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { songs, fetchSongs, editSong, removeSong } = useSongStore();
   const { voicings: ownerVoicings, fetchVoicings, addVoicing } = useCustomVoicingStore();
+  const { patterns, fetchPatterns, addPattern } = usePickingPatternStore();
   const [loaded, setLoaded] = useState(false);
 
   const song = songs.find((s) => s.id === id);
@@ -40,7 +43,8 @@ export function SongEditorPage() {
 
   useEffect(() => {
     fetchVoicings();
-  }, [fetchVoicings]);
+    fetchPatterns();
+  }, [fetchVoicings, fetchPatterns]);
 
   const blocksHistory = useHistory<Block[]>(song?.blocks ?? []);
   const justLoadedRef = useRef(true);
@@ -123,8 +127,26 @@ export function SongEditorPage() {
     );
   }
 
-  function addLyricLine() {
-    const block: LyricBlock = { id: uuidv4(), order: blocksHistory.value.length, type: 'lyric', text: '', chords: [] };
+  function addBlock(type: Block['type']) {
+    const order = blocksHistory.value.length;
+    let block: Block;
+    switch (type) {
+      case 'lyric':
+        block = { id: uuidv4(), order, type: 'lyric', text: '', chords: [] } satisfies LyricBlock;
+        break;
+      case 'chordBars':
+        block = { id: uuidv4(), order, type: 'chordBars', bars: [{ chords: [] }] } satisfies ChordBarsBlock;
+        break;
+      case 'tab':
+        block = { id: uuidv4(), order, type: 'tab', lines: ['', '', '', '', '', ''] } satisfies TabBlock;
+        break;
+      case 'picking':
+        block = { id: uuidv4(), order, type: 'picking', patternId: '', overChord: null } satisfies PickingPatternBlock;
+        break;
+      case 'section':
+        block = { id: uuidv4(), order, type: 'section', label: '' } satisfies SectionLabelBlock;
+        break;
+    }
     blocksHistory.set([...blocksHistory.value, block]);
     setNewestBlockId(block.id);
   }
@@ -140,11 +162,59 @@ export function SongEditorPage() {
     }
   }
 
-  const openBlock = openPopover
-    ? (blocksHistory.value.find((b) => b.id === openPopover.blockId) as LyricBlock | undefined)
-    : undefined;
-  const openChord: AnchoredChord | undefined = openBlock?.chords.find((c) => c.id === openPopover?.chordId);
-  const openDisplayName = openChord ? (transposeOffset ? transposeChordName(openChord.name, transposeOffset) : openChord.name) : '';
+  // Chords live in different shapes depending on block type (an id'd
+  // AnchoredChord on lyric lines, a bare string in a bar, or a single
+  // overChord string on a picking block) — this normalizes all three so
+  // one ChordPopover instance can view/rename/delete any of them.
+  function resolveOpenChord(): { name: string; rename: (name: string) => void; remove: () => void } | null {
+    if (!openPopover) return null;
+    const block = blocksHistory.value.find((b) => b.id === openPopover.blockId);
+    if (!block) return null;
+
+    if (openPopover.kind === 'lyric' && block.type === 'lyric') {
+      const chord = block.chords.find((c) => c.id === openPopover.chordId);
+      if (!chord) return null;
+      return {
+        name: chord.name,
+        rename: (name) => updateBlock({ ...block, chords: block.chords.map((c) => (c.id === chord.id ? { ...c, name } : c)) }),
+        remove: () => updateBlock({ ...block, chords: block.chords.filter((c) => c.id !== chord.id) }),
+      };
+    }
+
+    if (openPopover.kind === 'bar' && block.type === 'chordBars') {
+      const bar = block.bars[openPopover.barIndex];
+      const name = bar?.chords[openPopover.chordIndex];
+      if (name === undefined) return null;
+      return {
+        name,
+        rename: (newName) => {
+          const bars = block.bars.map((b, i) =>
+            i === openPopover.barIndex ? { chords: b.chords.map((c, ci) => (ci === openPopover.chordIndex ? newName : c)) } : b
+          );
+          updateBlock({ ...block, bars });
+        },
+        remove: () => {
+          const bars = block.bars.map((b, i) =>
+            i === openPopover.barIndex ? { chords: b.chords.filter((_, ci) => ci !== openPopover.chordIndex) } : b
+          );
+          updateBlock({ ...block, bars });
+        },
+      };
+    }
+
+    if (openPopover.kind === 'picking' && block.type === 'picking' && block.overChord) {
+      return {
+        name: block.overChord,
+        rename: (name) => updateBlock({ ...block, overChord: name }),
+        remove: () => updateBlock({ ...block, overChord: null }),
+      };
+    }
+
+    return null;
+  }
+
+  const openChordInfo = resolveOpenChord();
+  const openDisplayName = openChordInfo ? (transposeOffset ? transposeChordName(openChordInfo.name, transposeOffset) : openChordInfo.name) : '';
 
   if (mode === 'play') {
     return (
@@ -152,15 +222,13 @@ export function SongEditorPage() {
         <PlaySongView
           song={song}
           blocks={blocksHistory.value}
+          patterns={patterns}
           transposeOffset={transposeOffset}
           onTransposeChange={setTransposeOffset}
-          onChordClick={(chord, rect) => {
-            const block = blocksHistory.value.find((b) => b.type === 'lyric' && (b as LyricBlock).chords.some((c) => c.id === chord.id));
-            if (block) setOpenPopover({ blockId: block.id, chordId: chord.id, rect });
-          }}
+          onChordClick={(target, rect) => setOpenPopover({ ...target, rect })}
           onExitPlay={() => setMode('edit')}
         />
-        {openPopover && openChord && (
+        {openPopover && openChordInfo && (
           <ChordPopover
             anchorRect={openPopover.rect}
             name={openDisplayName}
@@ -264,46 +332,93 @@ export function SongEditorPage() {
         </div>
 
         <div>
-          {blocksHistory.value.map((block) =>
-            block.type === 'lyric' ? (
-              <LyricLineBlock
-                key={block.id}
-                block={block}
-                onChange={updateBlock}
-                onDelete={() => deleteBlock(block.id)}
-                onChordClick={(chord, rect) => setOpenPopover({ blockId: block.id, chordId: chord.id, rect })}
-                transposeOffset={transposeOffset}
-                autoFocus={block.id === newestBlockId}
-              />
-            ) : (
-              <p key={block.id} className="mb-3 text-xs text-ink-faint">
-                ({block.type} blocks arrive in a later build phase)
-              </p>
-            )
-          )}
+          {blocksHistory.value.map((block) => {
+            switch (block.type) {
+              case 'lyric':
+                return (
+                  <LyricLineBlock
+                    key={block.id}
+                    block={block}
+                    onChange={updateBlock}
+                    onDelete={() => deleteBlock(block.id)}
+                    onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
+                    transposeOffset={transposeOffset}
+                    autoFocus={block.id === newestBlockId}
+                  />
+                );
+              case 'chordBars':
+                return (
+                  <ChordBarsBlockEditor
+                    key={block.id}
+                    block={block}
+                    transposeOffset={transposeOffset}
+                    onChange={updateBlock}
+                    onDelete={() => deleteBlock(block.id)}
+                    onChordClick={(barIndex, chordIndex, rect) => setOpenPopover({ kind: 'bar', blockId: block.id, barIndex, chordIndex, rect })}
+                  />
+                );
+              case 'tab':
+                return (
+                  <TabBlockEditor
+                    key={block.id}
+                    block={block}
+                    tuning={song.tuning}
+                    onChange={updateBlock}
+                    onDelete={() => deleteBlock(block.id)}
+                  />
+                );
+              case 'picking':
+                return (
+                  <PickingPatternBlockEditor
+                    key={block.id}
+                    block={block}
+                    patterns={patterns}
+                    transposeOffset={transposeOffset}
+                    onChange={updateBlock}
+                    onDelete={() => deleteBlock(block.id)}
+                    onCreatePattern={addPattern}
+                    onChordClick={(rect) => setOpenPopover({ kind: 'picking', blockId: block.id, rect })}
+                  />
+                );
+              case 'section':
+                return (
+                  <SectionLabelBlockEditor key={block.id} block={block} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
+                );
+              default:
+                return null;
+            }
+          })}
         </div>
 
-        <div className="mt-2 flex items-center gap-4 text-xs">
-          <button onClick={addLyricLine} className="text-ink-faint hover:text-accent">
-            + add lyric line
+        <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
+          <button onClick={() => addBlock('lyric')} className="text-ink-faint hover:text-accent">
+            + lyric line
+          </button>
+          <button onClick={() => addBlock('chordBars')} className="text-ink-faint hover:text-accent">
+            + chords
+          </button>
+          <button onClick={() => addBlock('tab')} className="text-ink-faint hover:text-accent">
+            + tab
+          </button>
+          <button onClick={() => addBlock('picking')} className="text-ink-faint hover:text-accent">
+            + picking pattern
+          </button>
+          <button onClick={() => addBlock('section')} className="text-ink-faint hover:text-accent">
+            + section label
           </button>
         </div>
       </main>
 
-      {openPopover && openChord && (
+      {openPopover && openChordInfo && (
         <ChordPopover
           anchorRect={openPopover.rect}
           name={openDisplayName}
           voicing={resolveVoicing(openDisplayName, { song, ownerVoicings })}
           tuning={song.tuning}
           readOnly={transposeOffset !== 0}
-          onRename={(name) => {
-            if (!openBlock || !openChord) return;
-            updateBlock({ ...openBlock, chords: openBlock.chords.map((c) => (c.id === openChord.id ? { ...c, name } : c)) });
-          }}
+          onRename={(name) => openChordInfo.rename(name)}
           onDelete={() => {
-            if (!openBlock || !openChord) return;
-            updateBlock({ ...openBlock, chords: openBlock.chords.filter((c) => c.id !== openChord.id) });
+            openChordInfo.remove();
             setOpenPopover(null);
           }}
           onClose={() => setOpenPopover(null)}

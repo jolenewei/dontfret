@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnchoredChord, Block, Song } from '../../types';
+import type { Block, PickingPattern, Song } from '../../types';
+import type { ChordTarget } from '../../types/chordTarget';
 import { PlayLyricLine } from './PlayLyricLine';
+import { PlayChordBars } from './PlayChordBars';
+import { PlayTabBlock } from './PlayTabBlock';
+import { PlayPickingPattern } from './PlayPickingPattern';
 import { useWakeLock } from '../../hooks/useWakeLock';
 
 interface Props {
   song: Song;
   blocks: Block[];
+  patterns: PickingPattern[];
   transposeOffset: number;
   onTransposeChange: (offset: number) => void;
-  onChordClick: (chord: AnchoredChord, rect: DOMRect) => void;
+  onChordClick: (target: ChordTarget, rect: DOMRect) => void;
   onExitPlay: () => void;
 }
 
@@ -18,7 +23,7 @@ const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 48;
 const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
 
-export function PlaySongView({ song, blocks, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
+export function PlaySongView({ song, blocks, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
   const [fontSize, setFontSize] = useState(() => {
     const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
     return saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE ? saved : DEFAULT_FONT_SIZE;
@@ -122,17 +127,39 @@ export function PlaySongView({ song, blocks, transposeOffset, onTransposeChange,
             </p>
           )}
 
-          {blocks.map((block) =>
-            block.type === 'lyric' ? (
-              <PlayLyricLine
-                key={block.id}
-                block={block}
-                transposeOffset={transposeOffset}
-                fontSize={fontSize}
-                onChordClick={onChordClick}
-              />
-            ) : null
-          )}
+          {blocks.map((block) => {
+            switch (block.type) {
+              case 'lyric':
+                return (
+                  <PlayLyricLine key={block.id} block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
+                );
+              case 'chordBars':
+                return (
+                  <PlayChordBars key={block.id} block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
+                );
+              case 'tab':
+                return <PlayTabBlock key={block.id} block={block} tuning={song.tuning} fontSize={fontSize} />;
+              case 'picking':
+                return (
+                  <PlayPickingPattern
+                    key={block.id}
+                    block={block}
+                    patterns={patterns}
+                    transposeOffset={transposeOffset}
+                    fontSize={fontSize}
+                    onChordClick={onChordClick}
+                  />
+                );
+              case 'section':
+                return (
+                  <h2 key={block.id} className="mb-2 mt-6 font-bold uppercase tracking-wide text-ink-soft" style={{ fontSize: fontSize * 0.7 }}>
+                    {block.label}
+                  </h2>
+                );
+              default:
+                return null;
+            }
+          })}
 
           <div style={{ height: '40vh' }} />
         </div>
