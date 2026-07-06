@@ -23,6 +23,7 @@ interface SongRow {
   voice_memos: Song['voiceMemos'];
   collection_ids: string[];
   sort_index: number;
+  strumming_patterns: Song['strummingPatterns'];
   visibility: Song['visibility'];
   share_token: string | null;
   share_includes_annotations: boolean;
@@ -50,6 +51,7 @@ function rowToSong(row: SongRow): Song {
     voiceMemos: row.voice_memos ?? [],
     collectionIds: row.collection_ids ?? [],
     sortIndex: row.sort_index,
+    strummingPatterns: row.strumming_patterns ?? [],
     visibility: row.visibility,
     shareToken: row.share_token,
     shareIncludesAnnotations: row.share_includes_annotations,
@@ -78,6 +80,7 @@ function songPatchToRow(patch: Partial<Song>): Record<string, unknown> {
   if ('voiceMemos' in patch) row.voice_memos = patch.voiceMemos;
   if ('collectionIds' in patch) row.collection_ids = patch.collectionIds;
   if ('sortIndex' in patch) row.sort_index = patch.sortIndex;
+  if ('strummingPatterns' in patch) row.strumming_patterns = patch.strummingPatterns;
   if ('visibility' in patch) row.visibility = patch.visibility;
   if ('shareToken' in patch) row.share_token = patch.shareToken;
   if ('shareIncludesAnnotations' in patch) row.share_includes_annotations = patch.shareIncludesAnnotations;

@@ -66,7 +66,7 @@ export function ChordBarsBlockEditor({ block, transposeOffset, onChange, onDelet
           </button>
           <button
             onClick={() => removeBar(barIndex)}
-            className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 rounded-full bg-panel-2 text-[10px] text-ink-faint hover:text-warn group-hover/bar:block"
+            className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 rounded-full bg-panel-2 text-[10px] text-ink-faint hover:text-danger group-hover/bar:block"
           >
             ×
           </button>
@@ -77,7 +77,7 @@ export function ChordBarsBlockEditor({ block, transposeOffset, onChange, onDelet
       </button>
       <button
         onClick={onDelete}
-        className="absolute -top-4 right-0 hidden text-xs text-ink-faint hover:text-warn group-hover:block"
+        className="absolute -top-4 right-0 hidden text-xs text-ink-faint hover:text-danger group-hover:block"
       >
         remove
       </button>

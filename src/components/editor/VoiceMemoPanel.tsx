@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { VoiceMemo } from '../../types';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 import { useAuth } from '../../lib/auth';
-import { uploadVoiceMemo, getSignedUrl, deleteVoiceMemo } from '../../lib/voiceMemos';
+import { uploadVoiceMemo, getSignedUrl, deleteVoiceMemo, getAudioDuration } from '../../lib/voiceMemos';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface Props {
   songId: string;
@@ -20,8 +21,11 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
   const { user } = useAuth();
   const { recording, error, start, stop } = useAudioRecorder();
   const [uploading, setUploading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
+  const [deletingMemo, setDeletingMemo] = useState<VoiceMemo | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleToggleRecord() {
     if (recording) {
@@ -33,6 +37,24 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
       setUploading(false);
     } else {
       start();
+    }
+  }
+
+  async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !user) return;
+    setImportError(null);
+    setUploading(true);
+    try {
+      const durationSeconds = await getAudioDuration(file);
+      const label = file.name.replace(/\.[^./]+$/, '');
+      const memo = await uploadVoiceMemo(user.id, songId, file, durationSeconds, label);
+      onChange([...memos, memo]);
+    } catch {
+      setImportError("couldn't import that file");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -52,6 +74,7 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
   }
 
   async function handleDelete(memo: VoiceMemo) {
+    setDeletingMemo(null);
     await deleteVoiceMemo(memo.url);
     onChange(memos.filter((m) => m.id !== memo.id));
   }
@@ -61,37 +84,65 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 text-xs text-ink-faint">
-      <span>voice memos</span>
-      <button
-        onClick={handleToggleRecord}
-        disabled={uploading}
-        className={`rounded-full border px-2.5 py-1 ${recording ? 'border-warn text-warn' : 'border-line hover:text-ink'}`}
-      >
-        {uploading ? 'uploading…' : recording ? '● stop' : '● record'}
-      </button>
-      {error && <span className="text-warn">{error}</span>}
+    <div className="rounded-2xl border border-line bg-panel p-4">
+      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">voice memos</div>
 
-      {memos.map((memo) => (
-        <div key={memo.id} className="flex items-center gap-1.5 rounded-full border border-line px-2 py-1">
-          <button
-            onClick={() => (playingId === memo.id ? handleStopPlayback() : handlePlay(memo))}
-            className="hover:text-ink"
-          >
-            {playingId === memo.id ? '■' : '▶'}
-          </button>
-          <input
-            value={memo.label ?? ''}
-            onChange={(e) => handleRelabel(memo, e.target.value)}
-            placeholder="untitled memo"
-            className="w-20 bg-transparent text-ink-soft outline-none placeholder-ink-faint"
-          />
-          <span>{formatDuration(memo.durationSeconds)}</span>
-          <button onClick={() => handleDelete(memo)} className="text-ink-faint hover:text-warn">
-            ×
-          </button>
+      <div className="mb-3 flex gap-2">
+        <button
+          onClick={handleToggleRecord}
+          disabled={uploading}
+          className={`flex-1 rounded-full border px-2.5 py-1.5 text-xs ${
+            recording ? 'border-info text-info' : 'border-line text-ink-soft hover:text-ink'
+          }`}
+        >
+          {uploading ? 'uploading…' : recording ? '● stop' : '● record'}
+        </button>
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="flex-1 rounded-full border border-line px-2.5 py-1.5 text-xs text-ink-soft hover:text-ink"
+        >
+          ↑ import
+        </button>
+        <input ref={fileInputRef} type="file" accept="audio/*,.m4a,.mp4" onChange={handleImportFile} className="hidden" />
+      </div>
+      {error && <p className="mb-2 text-xs text-info">{error}</p>}
+      {importError && <p className="mb-2 text-xs text-info">{importError}</p>}
+
+      {memos.length === 0 ? (
+        <p className="text-xs text-ink-faint">no memos yet</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {memos.map((memo) => (
+            <div key={memo.id} className="flex items-center gap-1.5 rounded-xl border border-line px-2.5 py-1.5">
+              <button
+                onClick={() => (playingId === memo.id ? handleStopPlayback() : handlePlay(memo))}
+                className="text-ink-soft hover:text-ink"
+              >
+                {playingId === memo.id ? '■' : '▶'}
+              </button>
+              <input
+                value={memo.label ?? ''}
+                onChange={(e) => handleRelabel(memo, e.target.value)}
+                placeholder="untitled memo"
+                className="min-w-0 flex-1 rounded-lg bg-transparent text-xs text-ink-soft outline-none placeholder-ink-faint"
+              />
+              <span className="text-[11px] text-ink-faint">{formatDuration(memo.durationSeconds)}</span>
+              <button onClick={() => setDeletingMemo(memo)} className="text-ink-faint hover:text-danger">
+                ×
+              </button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+
+      {deletingMemo && (
+        <ConfirmDialog
+          message={`delete "${deletingMemo.label || 'untitled memo'}"? this can't be undone.`}
+          onConfirm={() => handleDelete(deletingMemo)}
+          onCancel={() => setDeletingMemo(null)}
+        />
+      )}
     </div>
   );
 }

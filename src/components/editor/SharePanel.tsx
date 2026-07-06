@@ -32,8 +32,8 @@ export function SharePanel({ song, onChange }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-faint">
-      <span>sharing</span>
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
+      <span className="mr-0.5 text-ink-faint">sharing</span>
       <button
         onClick={handleToggle}
         className={`rounded-full border px-2.5 py-1 ${isShared ? 'border-accent-dim text-accent' : 'border-line hover:text-ink'}`}

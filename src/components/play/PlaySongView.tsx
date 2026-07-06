@@ -7,6 +7,7 @@ import { PlayTabBlock } from './PlayTabBlock';
 import { PlayPickingPattern } from './PlayPickingPattern';
 import { AnnotationLayer } from '../annotations/AnnotationLayer';
 import { useWakeLock } from '../../hooks/useWakeLock';
+import { FretMark } from '../FretMark';
 
 interface Props {
   song: Song;
@@ -90,8 +91,9 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
             done
           </button>
         ) : (
-          <div className="text-sm font-bold tracking-wide">
-            <span className="text-accent">▚</span> don't fret
+          <div className="flex items-center gap-1.5">
+            <FretMark size={20} className="text-accent" />
+            <span className="font-display text-sm font-bold text-ink">don't fret</span>
           </div>
         )}
 
@@ -179,17 +181,28 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
       </div>
 
       <div className="flex items-center justify-center gap-4 border-t border-line px-4 py-3">
-        <input
-          type="range"
-          min={5}
-          max={150}
-          value={speed}
-          onChange={(e) => {
-            speedEstimatedRef.current = true;
-            setSpeed(Number(e.target.value));
-          }}
-          className="w-32"
-        />
+        <div className="flex items-center gap-1.5 text-xs text-ink-faint">
+          <span className="mr-0.5">speed</span>
+          <button
+            onClick={() => {
+              speedEstimatedRef.current = true;
+              setSpeed((s) => Math.max(5, s - 10));
+            }}
+            className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
+          >
+            −
+          </button>
+          <span className="w-6 text-center text-ink-soft">{speed}</span>
+          <button
+            onClick={() => {
+              speedEstimatedRef.current = true;
+              setSpeed((s) => Math.min(150, s + 10));
+            }}
+            className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
+          >
+            +
+          </button>
+        </div>
         <button
           onClick={() => setScrolling((s) => !s)}
           className="rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white"

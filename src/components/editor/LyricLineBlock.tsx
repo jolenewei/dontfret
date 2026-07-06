@@ -156,11 +156,11 @@ export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transp
           onChange={(e) => handleTextChange(e.target.value)}
           onBlur={(e) => commitTextNow(e.target.value)}
           placeholder="lyric line…"
-          className="w-full border-none bg-transparent font-mono text-sm text-ink outline-none placeholder-ink-faint"
+          className="w-full rounded-lg border-none bg-transparent font-mono text-sm text-ink outline-none placeholder-ink-faint"
         />
         <button
           onClick={onDelete}
-          className="hidden shrink-0 text-xs text-ink-faint hover:text-warn group-hover:block"
+          className="hidden shrink-0 text-xs text-ink-faint hover:text-danger group-hover:block"
         >
           remove line
         </button>

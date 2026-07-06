@@ -27,13 +27,13 @@ export function TabBlockEditor({ block, tuning, onChange, onDelete }: Props) {
             value={block.lines[stringIndex] ?? ''}
             onChange={(e) => setLine(stringIndex, e.target.value)}
             placeholder="---0---2---3---"
-            className="w-full border-none bg-transparent text-ink outline-none placeholder-ink-faint"
+            className="w-full rounded-lg border-none bg-transparent text-ink outline-none placeholder-ink-faint"
           />
         </div>
       ))}
       <button
         onClick={onDelete}
-        className="absolute right-2 top-2 hidden text-xs text-ink-faint hover:text-warn group-hover:block"
+        className="absolute right-2 top-2 hidden text-xs text-ink-faint hover:text-danger group-hover:block"
       >
         remove
       </button>

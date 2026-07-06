@@ -34,6 +34,7 @@ export interface Song {
 
   collectionIds: string[];
   sortIndex: number;
+  strummingPatterns: StrummingPattern[];
 
   visibility: 'private' | 'unlisted';
   shareToken: string | null;
@@ -124,6 +125,12 @@ export interface Annotation {
   paths?: string[];
   text?: string;
   color?: string;
+}
+
+export interface StrummingPattern {
+  id: string;
+  label: string;
+  pattern: string; // freeform, e.g. "D D U U D U"
 }
 
 export interface Collection {

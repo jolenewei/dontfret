@@ -9,7 +9,26 @@ function extensionFor(mimeType: string): string {
   if (mimeType.includes('webm')) return 'webm';
   if (mimeType.includes('mp4')) return 'm4a';
   if (mimeType.includes('ogg')) return 'ogg';
+  if (mimeType.includes('mpeg') || mimeType.includes('mp3')) return 'mp3';
+  if (mimeType.includes('wav')) return 'wav';
   return 'audio';
+}
+
+// Imported files (unlike mic recordings) don't come with a known
+// duration up front — read it back from the browser's own decoder.
+export function getAudioDuration(file: Blob): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio(url);
+    audio.addEventListener('loadedmetadata', () => {
+      resolve(audio.duration);
+      URL.revokeObjectURL(url);
+    });
+    audio.addEventListener('error', () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('could not read that audio file'));
+    });
+  });
 }
 
 // VoiceMemo.url stores the private bucket's storage PATH, not a public

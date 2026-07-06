@@ -18,7 +18,7 @@ export function ConfirmDialog({ message, confirmLabel = 'delete', onConfirm, onC
           <button onClick={onCancel} className="rounded-full border border-line px-3 py-1.5 text-ink-soft hover:text-ink">
             cancel
           </button>
-          <button onClick={onConfirm} className="rounded-full bg-warn px-3 py-1.5 font-medium text-black">
+          <button onClick={onConfirm} className="rounded-full bg-danger px-3 py-1.5 font-medium text-white">
             {confirmLabel}
           </button>
         </div>

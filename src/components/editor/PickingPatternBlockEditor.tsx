@@ -54,7 +54,7 @@ export function PickingPatternBlockEditor({
         <select
           value={creating ? NEW_PATTERN : (block.patternId || '')}
           onChange={(e) => handleSelect(e.target.value)}
-          className="rounded border border-line bg-panel-2 px-2 py-1 text-ink-soft outline-none"
+          className="rounded-lg border border-line bg-panel-2 px-2 py-1 text-ink-soft outline-none"
         >
           <option value="" disabled>
             choose a pattern…
@@ -72,7 +72,7 @@ export function PickingPatternBlockEditor({
           value={block.overChord ?? ''}
           onChange={(e) => onChange({ ...block, overChord: e.target.value || null })}
           placeholder="chord (optional)"
-          className="w-24 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-ink-soft outline-none"
+          className="w-24 rounded-lg border border-line bg-panel-2 px-2 py-1 font-mono text-ink-soft outline-none"
         />
         {block.overChord && (
           <button
@@ -90,7 +90,7 @@ export function PickingPatternBlockEditor({
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             placeholder="pattern name (e.g. travis 4/4)"
-            className="w-48 rounded border border-line bg-panel-2 px-2 py-1 text-xs text-ink outline-none"
+            className="w-48 rounded-lg border border-line bg-panel-2 px-2 py-1 text-xs text-ink outline-none"
           />
           <PickingPatternGrid steps={draftSteps} onChange={setDraftSteps} />
           <div className="flex gap-2 text-[11px]">
@@ -110,7 +110,7 @@ export function PickingPatternBlockEditor({
 
       <button
         onClick={onDelete}
-        className="absolute right-2 top-2 hidden text-xs text-ink-faint hover:text-warn group-hover:block"
+        className="absolute right-2 top-2 hidden text-xs text-ink-faint hover:text-danger group-hover:block"
       >
         remove
       </button>

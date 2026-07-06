@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
@@ -14,14 +14,17 @@ import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockE
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { RepertoirePanel } from '../components/editor/RepertoirePanel';
 import { VoiceMemoPanel } from '../components/editor/VoiceMemoPanel';
-import { SharePanel } from '../components/editor/SharePanel';
+import { ChordChartPanel } from '../components/editor/ChordChartPanel';
+import { StrummingPatternsPanel } from '../components/editor/StrummingPatternsPanel';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
+import { collectChordNames } from '../lib/chordEngine/collect';
 import { songToChordPro } from '../lib/chordpro/export';
+import { downloadSongPdf } from '../lib/pdf/export';
 import { downloadTextFile, slugify } from '../lib/download';
 import type { Annotation, Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
 import type { ChordTarget } from '../types/chordTarget';
@@ -74,11 +77,31 @@ export function SongEditorPage() {
   const [mode, setMode] = useState<'edit' | 'play'>('edit');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [addingComment, setAddingComment] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [artistDraft, setArtistDraft] = useState('');
+
+  const chordNames = useMemo(() => {
+    const raw = collectChordNames(blocks);
+    if (!transposeOffset) return raw;
+    const seen = new Set<string>();
+    const transposed: string[] = [];
+    raw.forEach((name) => {
+      const t = transposeChordName(name, transposeOffset);
+      if (!seen.has(t)) {
+        seen.add(t);
+        transposed.push(t);
+      }
+    });
+    return transposed;
+  }, [blocks, transposeOffset]);
 
   // Load (or reload) the working copy whenever we land on a different song.
   useEffect(() => {
     if (song) {
       docHistory.reset({ blocks: song.blocks, annotations: song.annotations });
+      setTitleDraft(song.title);
+      setArtistDraft(song.artist ?? '');
       justLoadedRef.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,6 +122,21 @@ export function SongEditorPage() {
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docHistory.value]);
+
+  // Title/artist are plain text inputs bound straight to the store, but
+  // firing a network request on every keystroke risks out-of-order
+  // responses overwriting newer keystrokes with stale text — typing fast
+  // could drop characters. Keeping a local draft (instant, no network)
+  // and only persisting after a pause avoids the race entirely.
+  useEffect(() => {
+    if (!song) return;
+    if (titleDraft === song.title && artistDraft === (song.artist ?? '')) return;
+    const timeout = setTimeout(() => {
+      editSong(song.id, { title: titleDraft, artist: artistDraft || null });
+    }, 500);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titleDraft, artistDraft]);
 
   // Cmd/Ctrl+Z / Shift+Z for undo/redo, but let native input undo win
   // while focus is inside a text field.
@@ -275,201 +313,245 @@ export function SongEditorPage() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
-        <button onClick={() => navigate('/home')} className="text-sm text-ink-faint hover:text-ink">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
+        <button onClick={() => navigate('/home')} className="text-sm font-medium text-ink-soft hover:text-ink">
           ← back
         </button>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <button
             onClick={() => setMode('play')}
-            className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-white"
+            className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
           >
             ▶ play
           </button>
 
-          <div className="flex items-center gap-1 text-xs">
-            <span className="mr-1 text-ink-faint">transpose</span>
+          <div className="hidden h-5 w-px bg-line sm:block" />
+
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="mr-0.5 text-ink-faint">transpose</span>
             <button
               onClick={() => setTransposeOffset((o) => o - 1)}
-              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink"
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
             >
               −
             </button>
             <span className="w-6 text-center text-ink-soft">{transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}</span>
             <button
               onClick={() => setTransposeOffset((o) => o + 1)}
-              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink"
+              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
             >
               +
             </button>
             {transposeOffset !== 0 && (
-              <button onClick={() => setTransposeOffset(0)} className="ml-1 text-ink-faint hover:text-ink">
+              <button onClick={() => setTransposeOffset(0)} className="ml-0.5 text-ink-faint hover:text-ink">
                 reset
               </button>
             )}
           </div>
 
-          <button
-            onClick={() => setAddingComment((v) => !v)}
-            className={`rounded-full border px-2 py-1 text-xs ${
-              addingComment ? 'border-accent-dim text-accent' : 'border-line text-ink-soft hover:text-ink'
-            }`}
-          >
-            {addingComment ? 'click anywhere…' : '+ comment'}
-          </button>
+          <div className="hidden h-5 w-px bg-line lg:block" />
 
-          <div className="flex items-center gap-1 text-xs">
+          <div className="hidden items-center gap-1.5 text-xs lg:flex">
             <button
               onClick={docHistory.undo}
               disabled={!docHistory.canUndo}
-              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
+              className="rounded-full border border-line px-2.5 py-1 text-ink-soft hover:border-accent-dim hover:text-ink disabled:opacity-30"
             >
               undo
             </button>
             <button
               onClick={docHistory.redo}
               disabled={!docHistory.canRedo}
-              className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
+              className="rounded-full border border-line px-2.5 py-1 text-ink-soft hover:border-accent-dim hover:text-ink disabled:opacity-30"
             >
               redo
             </button>
           </div>
-          <span className="w-12 text-xs text-ink-faint">
+
+          <div className="hidden h-5 w-px bg-line lg:block" />
+
+          <span className="hidden w-14 text-xs text-ink-faint lg:inline">
             {saveStatus === 'saving' ? 'saving…' : saveStatus === 'saved' ? 'saved' : ''}
           </span>
           <button
-            onClick={() => downloadTextFile(`${slugify(song.title)}.cho`, songToChordPro(song))}
-            className="text-xs text-ink-faint hover:text-ink"
+            onClick={() => downloadSongPdf(song, `${slugify(song.title)}.pdf`, transposeOffset)}
+            className="hidden rounded-full border border-line px-2.5 py-1 text-xs text-ink-soft hover:border-accent-dim hover:text-ink lg:inline-block"
           >
-            export
+            export pdf
           </button>
-          <button onClick={() => setConfirmingDelete(true)} className="text-xs text-ink-faint hover:text-warn">
+          <button
+            onClick={() => downloadTextFile(`${slugify(song.title)}.cho`, songToChordPro(song))}
+            title="ChordPro text format, for other chord-chart apps"
+            className="hidden text-xs text-ink-faint hover:text-ink lg:inline"
+          >
+            .cho
+          </button>
+          <button
+            onClick={() => setConfirmingDelete(true)}
+            className="hidden rounded-full border border-line px-2.5 py-1 text-xs text-ink-faint hover:border-danger hover:text-danger lg:inline-block"
+          >
             delete song
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-6 py-10">
-        <input
-          value={song.title}
-          onChange={(e) => editSong(song.id, { title: e.target.value })}
-          placeholder="song title"
-          className="mb-2 w-full border-none bg-transparent text-2xl font-bold text-ink outline-none placeholder-ink-faint"
-        />
-        <input
-          value={song.artist ?? ''}
-          onChange={(e) => editSong(song.id, { artist: e.target.value })}
-          placeholder="artist"
-          className="mb-6 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
-        />
-
-        <div className="mb-10">
-          <TuningPicker
-            tuning={song.tuning}
-            capo={song.capo}
-            onChangeTuning={(tuning) => editSong(song.id, { tuning })}
-            onChangeCapo={(capo) => editSong(song.id, { capo })}
-          />
-          {song.capo > 0 && <p className="mt-2 text-xs text-ink-faint">capo: {song.capo}</p>}
-        </div>
-
-        <div className="mb-10">
-          <RepertoirePanel
-            song={song}
-            collections={collections}
-            onChangeStatus={(status) => editSong(song.id, { status })}
-            onMarkPracticed={() => editSong(song.id, { lastPracticedAt: new Date().toISOString() })}
-            onToggleCollection={(collectionId) => {
-              const has = song.collectionIds.includes(collectionId);
-              editSong(song.id, {
-                collectionIds: has ? song.collectionIds.filter((id) => id !== collectionId) : [...song.collectionIds, collectionId],
-              });
-            }}
-            onCreateCollection={async (name) => {
-              const collection = await addCollection(name);
-              editSong(song.id, { collectionIds: [...song.collectionIds, collection.id] });
-            }}
-          />
-        </div>
-
-        <div className="mb-10">
-          <VoiceMemoPanel songId={song.id} memos={song.voiceMemos} onChange={(voiceMemos) => editSong(song.id, { voiceMemos })} />
-        </div>
-
-        <div className="mb-10">
-          <SharePanel song={song} onChange={(patch) => editSong(song.id, patch)} />
-        </div>
-
-        <div ref={containerRef} className="relative min-h-60">
-          {blocks.map((block) => (
-            <div key={block.id} data-block-id={block.id}>
-              {block.type === 'lyric' && (
-                <LyricLineBlock
-                  block={block}
-                  onChange={updateBlock}
-                  onDelete={() => deleteBlock(block.id)}
-                  onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
-                  transposeOffset={transposeOffset}
-                  autoFocus={block.id === newestBlockId}
-                />
-              )}
-              {block.type === 'chordBars' && (
-                <ChordBarsBlockEditor
-                  block={block}
-                  transposeOffset={transposeOffset}
-                  onChange={updateBlock}
-                  onDelete={() => deleteBlock(block.id)}
-                  onChordClick={(barIndex, chordIndex, rect) => setOpenPopover({ kind: 'bar', blockId: block.id, barIndex, chordIndex, rect })}
-                />
-              )}
-              {block.type === 'tab' && (
-                <TabBlockEditor block={block} tuning={song.tuning} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
-              )}
-              {block.type === 'picking' && (
-                <PickingPatternBlockEditor
-                  block={block}
-                  patterns={patterns}
-                  transposeOffset={transposeOffset}
-                  onChange={updateBlock}
-                  onDelete={() => deleteBlock(block.id)}
-                  onCreatePattern={addPattern}
-                  onChordClick={(rect) => setOpenPopover({ kind: 'picking', blockId: block.id, rect })}
-                />
-              )}
-              {block.type === 'section' && (
-                <SectionLabelBlockEditor block={block} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
-              )}
+      <main className="px-6 py-10">
+        <div className="flex flex-col lg:grid lg:grid-cols-[260px_42rem_280px] lg:justify-center lg:gap-16">
+          <div className={`order-2 mt-10 lg:order-1 lg:mt-0 lg:block ${showDetails ? 'block' : 'hidden'}`}>
+            <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+              <ChordChartPanel names={chordNames} song={song} ownerVoicings={ownerVoicings} />
+              <StrummingPatternsPanel
+                patterns={song.strummingPatterns}
+                onChange={(strummingPatterns) => editSong(song.id, { strummingPatterns })}
+              />
             </div>
-          ))}
+          </div>
 
-          <AnnotationLayer
-            containerRef={containerRef}
-            annotations={annotations}
-            onChange={updateAnnotations}
-            active={addingComment}
-            onPlaced={() => setAddingComment(false)}
-            visible
-            layoutVersion={blocks.length}
-          />
-        </div>
+          <div className="order-1 mx-auto w-full max-w-2xl lg:order-2 lg:mx-0">
+            <input
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              placeholder="song title"
+              className="font-display mb-1 w-full border-none bg-transparent text-4xl font-bold text-ink outline-none placeholder-ink-faint"
+            />
+            <input
+              value={artistDraft}
+              onChange={(e) => setArtistDraft(e.target.value)}
+              placeholder="artist"
+              className="mb-6 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
+            />
 
-        <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
-          <button onClick={() => addBlock('lyric')} className="text-ink-faint hover:text-accent">
-            + lyric line
-          </button>
-          <button onClick={() => addBlock('chordBars')} className="text-ink-faint hover:text-accent">
-            + chords
-          </button>
-          <button onClick={() => addBlock('tab')} className="text-ink-faint hover:text-accent">
-            + tab
-          </button>
-          <button onClick={() => addBlock('picking')} className="text-ink-faint hover:text-accent">
-            + picking pattern
-          </button>
-          <button onClick={() => addBlock('section')} className="text-ink-faint hover:text-accent">
-            + section label
-          </button>
+            <button
+              onClick={() => setShowDetails((v) => !v)}
+              className="mb-4 text-xs text-ink-faint hover:text-ink lg:hidden"
+            >
+              {showDetails ? '▴ hide song details' : '▾ show song details'}
+            </button>
+
+            <div className={`mb-10 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid ${showDetails ? 'grid' : 'hidden'}`}>
+              <TuningPicker
+                tuning={song.tuning}
+                capo={song.capo}
+                onChangeTuning={(tuning) => editSong(song.id, { tuning })}
+                onChangeCapo={(capo) => editSong(song.id, { capo })}
+              />
+              <RepertoirePanel
+                song={song}
+                collections={collections}
+                onChangeStatus={(status) => editSong(song.id, { status })}
+                onToggleCollection={(collectionId) => {
+                  const has = song.collectionIds.includes(collectionId);
+                  editSong(song.id, {
+                    collectionIds: has ? song.collectionIds.filter((id) => id !== collectionId) : [...song.collectionIds, collectionId],
+                  });
+                }}
+                onCreateCollection={async (name) => {
+                  const collection = await addCollection(name);
+                  editSong(song.id, { collectionIds: [...song.collectionIds, collection.id] });
+                }}
+                onChangeShare={(patch) => editSong(song.id, patch)}
+              />
+            </div>
+
+            <div ref={containerRef} className="relative min-h-60">
+              {blocks.map((block) => (
+                <div key={block.id} data-block-id={block.id}>
+                  {block.type === 'lyric' && (
+                    <LyricLineBlock
+                      block={block}
+                      onChange={updateBlock}
+                      onDelete={() => deleteBlock(block.id)}
+                      onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
+                      transposeOffset={transposeOffset}
+                      autoFocus={block.id === newestBlockId}
+                    />
+                  )}
+                  {block.type === 'chordBars' && (
+                    <ChordBarsBlockEditor
+                      block={block}
+                      transposeOffset={transposeOffset}
+                      onChange={updateBlock}
+                      onDelete={() => deleteBlock(block.id)}
+                      onChordClick={(barIndex, chordIndex, rect) => setOpenPopover({ kind: 'bar', blockId: block.id, barIndex, chordIndex, rect })}
+                    />
+                  )}
+                  {block.type === 'tab' && (
+                    <TabBlockEditor block={block} tuning={song.tuning} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
+                  )}
+                  {block.type === 'picking' && (
+                    <PickingPatternBlockEditor
+                      block={block}
+                      patterns={patterns}
+                      transposeOffset={transposeOffset}
+                      onChange={updateBlock}
+                      onDelete={() => deleteBlock(block.id)}
+                      onCreatePattern={addPattern}
+                      onChordClick={(rect) => setOpenPopover({ kind: 'picking', blockId: block.id, rect })}
+                    />
+                  )}
+                  {block.type === 'section' && (
+                    <SectionLabelBlockEditor block={block} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
+                  )}
+                </div>
+              ))}
+
+              <AnnotationLayer
+                containerRef={containerRef}
+                annotations={annotations}
+                onChange={updateAnnotations}
+                active={addingComment}
+                onPlaced={() => setAddingComment(false)}
+                visible
+                layoutVersion={blocks.length}
+              />
+            </div>
+
+            <div className={`mt-2 flex-wrap items-center gap-4 text-xs lg:flex ${showDetails ? 'flex' : 'hidden'}`}>
+              <button onClick={() => addBlock('lyric')} className="text-ink-faint hover:text-accent">
+                + lyric line
+              </button>
+              <button onClick={() => addBlock('chordBars')} className="text-ink-faint hover:text-accent">
+                + chords
+              </button>
+              <button onClick={() => addBlock('tab')} className="text-ink-faint hover:text-accent">
+                + tab
+              </button>
+              <button onClick={() => addBlock('picking')} className="text-ink-faint hover:text-accent">
+                + picking pattern
+              </button>
+              <button onClick={() => addBlock('section')} className="text-ink-faint hover:text-accent">
+                + section label
+              </button>
+            </div>
+          </div>
+
+          <aside className={`order-3 mt-10 lg:mt-0 lg:block ${showDetails ? 'block' : 'hidden'}`}>
+            <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+              <div className="rounded-2xl border border-line bg-panel p-4">
+                <button
+                  onClick={() => setAddingComment((v) => !v)}
+                  className={`w-full rounded-full border px-3 py-2 text-xs font-medium ${
+                    addingComment ? 'border-accent bg-accent text-white' : 'border-line text-ink-soft hover:border-accent-dim hover:text-ink'
+                  }`}
+                >
+                  {addingComment ? 'click anywhere to place…' : '+ add comment'}
+                </button>
+              </div>
+
+              <VoiceMemoPanel songId={song.id} memos={song.voiceMemos} onChange={(voiceMemos) => editSong(song.id, { voiceMemos })} />
+
+              <div className="rounded-2xl border border-line bg-panel p-4">
+                <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">notes</div>
+                <textarea
+                  value={song.notes}
+                  onChange={(e) => editSong(song.id, { notes: e.target.value })}
+                  placeholder="anything you want to remember about this song…"
+                  className="h-28 w-full resize-none rounded-xl border border-line bg-panel-2 p-2.5 text-xs text-ink outline-none placeholder-ink-faint focus:border-accent-dim"
+                />
+              </div>
+            </div>
+          </aside>
         </div>
       </main>
 

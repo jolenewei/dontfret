@@ -185,13 +185,10 @@ export function AnnotationLayer({ containerRef, annotations, onChange, active, o
         const rect = blockRects[a.anchorBlockId];
         if (!rect) return null;
         const expanded = expandedIds.has(a.id);
-        const style: React.CSSProperties = {
+        const position: React.CSSProperties = {
           position: 'absolute',
           left: rect.left + a.offset.x,
           top: rect.top + a.offset.y,
-          backgroundColor: a.color ?? DEFAULT_COLOR,
-          pointerEvents: 'auto',
-          cursor: onChange ? 'grab' : 'pointer',
         };
 
         if (!expanded) {
@@ -199,11 +196,10 @@ export function AnnotationLayer({ containerRef, annotations, onChange, active, o
             <div
               key={a.id}
               onPointerDown={(e) => handleDragPointerDown(a, e, () => toggleExpanded(a.id))}
-              style={style}
-              className="flex h-6 w-6 items-center justify-center rounded-full text-xs shadow-md"
+              style={{ ...position, pointerEvents: 'auto', cursor: onChange ? 'grab' : 'pointer' }}
               title={a.text || 'comment'}
             >
-              💬
+              <ChatIcon />
             </div>
           );
         }
@@ -212,8 +208,8 @@ export function AnnotationLayer({ containerRef, annotations, onChange, active, o
           <div
             key={a.id}
             onPointerDown={(e) => handleDragPointerDown(a, e, onChange ? undefined : () => toggleExpanded(a.id))}
-            style={style}
-            className="w-40 rounded-md p-2 text-xs text-black shadow-lg"
+            style={{ ...position, pointerEvents: 'auto', cursor: onChange ? 'grab' : 'pointer' }}
+            className="w-40 rounded-2xl border-2 border-white bg-black p-3 text-xs text-white shadow-lg"
           >
             {onChange ? (
               <>
@@ -224,13 +220,13 @@ export function AnnotationLayer({ containerRef, annotations, onChange, active, o
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                   placeholder="comment…"
-                  className="mb-1 h-14 w-full resize-none bg-transparent text-xs text-black outline-none placeholder-black/50"
+                  className="no-focus-ring mb-1 h-14 w-full resize-none bg-transparent text-xs text-white outline-none placeholder-white/40"
                 />
                 <div className="flex items-center justify-between">
-                  <button onClick={(e) => { e.stopPropagation(); toggleExpanded(a.id); }} className="text-[11px] text-black/50 hover:text-black">
+                  <button onClick={(e) => { e.stopPropagation(); toggleExpanded(a.id); }} className="text-[11px] text-white/50 hover:text-white">
                     collapse
                   </button>
-                  <button onClick={(e) => { e.stopPropagation(); removeAnnotation(a.id); }} className="text-[11px] text-black/50 hover:text-black">
+                  <button onClick={(e) => { e.stopPropagation(); removeAnnotation(a.id); }} className="text-[11px] text-white/50 hover:text-white">
                     remove
                   </button>
                 </div>
@@ -242,5 +238,22 @@ export function AnnotationLayer({ containerRef, annotations, onChange, active, o
         );
       })}
     </div>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="white"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.7))' }}
+    >
+      <path d="M12 3C6.48 3 2 6.69 2 11.2c0 2.55 1.44 4.83 3.7 6.32-.12.94-.5 2.4-1.55 3.98a.5.5 0 0 0 .58.75c2.1-.63 3.7-1.62 4.66-2.32.83.2 1.7.31 2.61.31 5.52 0 10-3.69 10-8.24S17.52 3 12 3z" />
+    </svg>
   );
 }

@@ -97,7 +97,7 @@ export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRe
           <input
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
-            className="w-28 rounded bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-accent-dim"
+            className="w-28 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-accent-dim"
           />
         ) : (
           <input
@@ -110,7 +110,7 @@ export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRe
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            className="w-24 rounded bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-line focus:ring-accent-dim"
+            className="w-24 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-line focus:ring-accent-dim"
           />
         )}
 
@@ -161,7 +161,7 @@ export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRe
                 </button>
               )}
               {!readOnly && (
-                <button onClick={onDelete} className="rounded-full border border-line px-3 py-1 text-xs text-ink-faint hover:text-warn">
+                <button onClick={onDelete} className="rounded-full border border-line px-3 py-1 text-xs text-ink-faint hover:text-danger">
                   remove
                 </button>
               )}
