@@ -13,6 +13,7 @@ import { PickingPatternBlockEditor } from '../components/editor/PickingPatternBl
 import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockEditor';
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { RepertoirePanel } from '../components/editor/RepertoirePanel';
+import { VoiceMemoPanel } from '../components/editor/VoiceMemoPanel';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
@@ -378,6 +379,10 @@ export function SongEditorPage() {
               editSong(song.id, { collectionIds: [...song.collectionIds, collection.id] });
             }}
           />
+        </div>
+
+        <div className="mb-10">
+          <VoiceMemoPanel songId={song.id} memos={song.voiceMemos} onChange={(voiceMemos) => editSong(song.id, { voiceMemos })} />
         </div>
 
         <div ref={containerRef} className="relative min-h-60">
