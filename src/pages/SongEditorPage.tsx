@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
 import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
 import { usePickingPatternStore } from '../store/usePickingPatternStore';
+import { useCollectionStore } from '../store/useCollectionStore';
 import { useHistory } from '../hooks/useHistory';
 import { LyricLineBlock } from '../components/editor/LyricLineBlock';
 import { ChordBarsBlockEditor } from '../components/editor/ChordBarsBlockEditor';
@@ -11,6 +12,7 @@ import { TabBlockEditor } from '../components/editor/TabBlockEditor';
 import { PickingPatternBlockEditor } from '../components/editor/PickingPatternBlockEditor';
 import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockEditor';
 import { TuningPicker } from '../components/editor/TuningPicker';
+import { RepertoirePanel } from '../components/editor/RepertoirePanel';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
@@ -34,6 +36,7 @@ export function SongEditorPage() {
   const { songs, fetchSongs, editSong, removeSong } = useSongStore();
   const { voicings: ownerVoicings, fetchVoicings, addVoicing } = useCustomVoicingStore();
   const { patterns, fetchPatterns, addPattern } = usePickingPatternStore();
+  const { collections, fetchCollections, addCollection } = useCollectionStore();
   const [loaded, setLoaded] = useState(false);
 
   const song = songs.find((s) => s.id === id);
@@ -50,7 +53,8 @@ export function SongEditorPage() {
   useEffect(() => {
     fetchVoicings();
     fetchPatterns();
-  }, [fetchVoicings, fetchPatterns]);
+    fetchCollections();
+  }, [fetchVoicings, fetchPatterns, fetchCollections]);
 
   // Blocks and annotations share one undo/redo stack (spec §8).
   const docHistory = useHistory<EditorDoc>({ blocks: song?.blocks ?? [], annotations: song?.annotations ?? [] });
@@ -355,6 +359,25 @@ export function SongEditorPage() {
             onChangeCapo={(capo) => editSong(song.id, { capo })}
           />
           {song.capo > 0 && <p className="mt-2 text-xs text-ink-faint">capo: {song.capo}</p>}
+        </div>
+
+        <div className="mb-10">
+          <RepertoirePanel
+            song={song}
+            collections={collections}
+            onChangeStatus={(status) => editSong(song.id, { status })}
+            onMarkPracticed={() => editSong(song.id, { lastPracticedAt: new Date().toISOString() })}
+            onToggleCollection={(collectionId) => {
+              const has = song.collectionIds.includes(collectionId);
+              editSong(song.id, {
+                collectionIds: has ? song.collectionIds.filter((id) => id !== collectionId) : [...song.collectionIds, collectionId],
+              });
+            }}
+            onCreateCollection={async (name) => {
+              const collection = await addCollection(name);
+              editSong(song.id, { collectionIds: [...song.collectionIds, collection.id] });
+            }}
+          />
         </div>
 
         <div ref={containerRef} className="relative min-h-60">
