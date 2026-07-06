@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Block, PickingPattern, Song } from '../../types';
+import type { Annotation, Block, PickingPattern, Song } from '../../types';
 import type { ChordTarget } from '../../types/chordTarget';
 import { PlayLyricLine } from './PlayLyricLine';
 import { PlayChordBars } from './PlayChordBars';
 import { PlayTabBlock } from './PlayTabBlock';
 import { PlayPickingPattern } from './PlayPickingPattern';
+import { AnnotationLayer } from '../annotations/AnnotationLayer';
 import { useWakeLock } from '../../hooks/useWakeLock';
 
 interface Props {
   song: Song;
   blocks: Block[];
+  annotations: Annotation[];
   patterns: PickingPattern[];
   transposeOffset: number;
   onTransposeChange: (offset: number) => void;
@@ -23,14 +25,16 @@ const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 48;
 const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
 
-export function PlaySongView({ song, blocks, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
+export function PlaySongView({ song, blocks, annotations, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
   const [fontSize, setFontSize] = useState(() => {
     const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
     return saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE ? saved : DEFAULT_FONT_SIZE;
   });
   const [scrolling, setScrolling] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
+  const [showAnnotations, setShowAnnotations] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | undefined>(undefined);
   const lastTsRef = useRef<number | undefined>(undefined);
   const speedEstimatedRef = useRef(false);
@@ -113,6 +117,13 @@ export function PlaySongView({ song, blocks, patterns, transposeOffset, onTransp
           </div>
 
           {song.capo > 0 && <span>capo: {song.capo}</span>}
+
+          <button
+            onClick={() => setShowAnnotations((v) => !v)}
+            className={`rounded-full border px-2 py-1 ${showAnnotations ? 'border-accent-dim text-accent' : 'border-line hover:text-ink'}`}
+          >
+            notes {showAnnotations ? 'on' : 'off'}
+          </button>
         </div>
       </header>
 
@@ -127,39 +138,34 @@ export function PlaySongView({ song, blocks, patterns, transposeOffset, onTransp
             </p>
           )}
 
-          {blocks.map((block) => {
-            switch (block.type) {
-              case 'lyric':
-                return (
-                  <PlayLyricLine key={block.id} block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
-                );
-              case 'chordBars':
-                return (
-                  <PlayChordBars key={block.id} block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
-                );
-              case 'tab':
-                return <PlayTabBlock key={block.id} block={block} tuning={song.tuning} fontSize={fontSize} />;
-              case 'picking':
-                return (
+          <div ref={contentRef} className="relative">
+            {blocks.map((block) => (
+              <div key={block.id} data-block-id={block.id}>
+                {block.type === 'lyric' && (
+                  <PlayLyricLine block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
+                )}
+                {block.type === 'chordBars' && (
+                  <PlayChordBars block={block} transposeOffset={transposeOffset} fontSize={fontSize} onChordClick={onChordClick} />
+                )}
+                {block.type === 'tab' && <PlayTabBlock block={block} tuning={song.tuning} fontSize={fontSize} />}
+                {block.type === 'picking' && (
                   <PlayPickingPattern
-                    key={block.id}
                     block={block}
                     patterns={patterns}
                     transposeOffset={transposeOffset}
                     fontSize={fontSize}
                     onChordClick={onChordClick}
                   />
-                );
-              case 'section':
-                return (
-                  <h2 key={block.id} className="mb-2 mt-6 font-bold uppercase tracking-wide text-ink-soft" style={{ fontSize: fontSize * 0.7 }}>
+                )}
+                {block.type === 'section' && (
+                  <h2 className="mb-2 mt-6 font-bold uppercase tracking-wide text-ink-soft" style={{ fontSize: fontSize * 0.7 }}>
                     {block.label}
                   </h2>
-                );
-              default:
-                return null;
-            }
-          })}
+                )}
+              </div>
+            ))}
+            <AnnotationLayer containerRef={contentRef} annotations={annotations} visible={showAnnotations} layoutVersion={fontSize} />
+          </div>
 
           <div style={{ height: '40vh' }} />
         </div>

@@ -13,14 +13,20 @@ import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockE
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
+import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
-import type { Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
+import type { Annotation, Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
 import type { ChordTarget } from '../types/chordTarget';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
 
 type OpenPopover = ChordTarget & { rect: DOMRect };
+
+interface EditorDoc {
+  blocks: Block[];
+  annotations: Annotation[];
+}
 
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -46,18 +52,23 @@ export function SongEditorPage() {
     fetchPatterns();
   }, [fetchVoicings, fetchPatterns]);
 
-  const blocksHistory = useHistory<Block[]>(song?.blocks ?? []);
+  // Blocks and annotations share one undo/redo stack (spec §8).
+  const docHistory = useHistory<EditorDoc>({ blocks: song?.blocks ?? [], annotations: song?.annotations ?? [] });
+  const blocks = docHistory.value.blocks;
+  const annotations = docHistory.value.annotations;
+  const containerRef = useRef<HTMLDivElement>(null);
   const justLoadedRef = useRef(true);
   const [newestBlockId, setNewestBlockId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [transposeOffset, setTransposeOffset] = useState(0);
   const [openPopover, setOpenPopover] = useState<OpenPopover | null>(null);
   const [mode, setMode] = useState<'edit' | 'play'>('edit');
+  const [addingComment, setAddingComment] = useState(false);
 
   // Load (or reload) the working copy whenever we land on a different song.
   useEffect(() => {
     if (song) {
-      blocksHistory.reset(song.blocks);
+      docHistory.reset({ blocks: song.blocks, annotations: song.annotations });
       justLoadedRef.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,12 +83,12 @@ export function SongEditorPage() {
     if (!song) return;
     setSaveStatus('saving');
     const timeout = setTimeout(async () => {
-      await editSong(song.id, { blocks: blocksHistory.value });
+      await editSong(song.id, { blocks: docHistory.value.blocks, annotations: docHistory.value.annotations });
       setSaveStatus('saved');
     }, 800);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocksHistory.value]);
+  }, [docHistory.value]);
 
   // Cmd/Ctrl+Z / Shift+Z for undo/redo, but let native input undo win
   // while focus is inside a text field.
@@ -88,8 +99,8 @@ export function SongEditorPage() {
       const isMod = e.metaKey || e.ctrlKey;
       if (!isMod || e.key.toLowerCase() !== 'z') return;
       e.preventDefault();
-      if (e.shiftKey) blocksHistory.redo();
-      else blocksHistory.undo();
+      if (e.shiftKey) docHistory.redo();
+      else docHistory.undo();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -118,17 +129,22 @@ export function SongEditorPage() {
   }
 
   function updateBlock(updated: Block) {
-    blocksHistory.set(blocksHistory.value.map((b) => (b.id === updated.id ? updated : b)));
+    docHistory.set({ ...docHistory.value, blocks: blocks.map((b) => (b.id === updated.id ? updated : b)) });
   }
 
   function deleteBlock(blockId: string) {
-    blocksHistory.set(
-      blocksHistory.value.filter((b) => b.id !== blockId).map((b, i) => ({ ...b, order: i }))
-    );
+    docHistory.set({
+      ...docHistory.value,
+      blocks: blocks.filter((b) => b.id !== blockId).map((b, i) => ({ ...b, order: i })),
+    });
+  }
+
+  function updateAnnotations(updated: Annotation[]) {
+    docHistory.set({ ...docHistory.value, annotations: updated });
   }
 
   function addBlock(type: Block['type']) {
-    const order = blocksHistory.value.length;
+    const order = blocks.length;
     let block: Block;
     switch (type) {
       case 'lyric':
@@ -147,7 +163,7 @@ export function SongEditorPage() {
         block = { id: uuidv4(), order, type: 'section', label: '' } satisfies SectionLabelBlock;
         break;
     }
-    blocksHistory.set([...blocksHistory.value, block]);
+    docHistory.set({ ...docHistory.value, blocks: [...blocks, block] });
     setNewestBlockId(block.id);
   }
 
@@ -168,7 +184,7 @@ export function SongEditorPage() {
   // one ChordPopover instance can view/rename/delete any of them.
   function resolveOpenChord(): { name: string; rename: (name: string) => void; remove: () => void } | null {
     if (!openPopover) return null;
-    const block = blocksHistory.value.find((b) => b.id === openPopover.blockId);
+    const block = blocks.find((b) => b.id === openPopover.blockId);
     if (!block) return null;
 
     if (openPopover.kind === 'lyric' && block.type === 'lyric') {
@@ -221,7 +237,8 @@ export function SongEditorPage() {
       <>
         <PlaySongView
           song={song}
-          blocks={blocksHistory.value}
+          blocks={blocks}
+          annotations={annotations}
           patterns={patterns}
           transposeOffset={transposeOffset}
           onTransposeChange={setTransposeOffset}
@@ -282,17 +299,26 @@ export function SongEditorPage() {
             )}
           </div>
 
+          <button
+            onClick={() => setAddingComment((v) => !v)}
+            className={`rounded-full border px-2 py-1 text-xs ${
+              addingComment ? 'border-accent-dim text-accent' : 'border-line text-ink-soft hover:text-ink'
+            }`}
+          >
+            {addingComment ? 'click anywhere…' : '+ comment'}
+          </button>
+
           <div className="flex items-center gap-1 text-xs">
             <button
-              onClick={blocksHistory.undo}
-              disabled={!blocksHistory.canUndo}
+              onClick={docHistory.undo}
+              disabled={!docHistory.canUndo}
               className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
             >
               undo
             </button>
             <button
-              onClick={blocksHistory.redo}
-              disabled={!blocksHistory.canRedo}
+              onClick={docHistory.redo}
+              disabled={!docHistory.canRedo}
               className="rounded-full border border-line px-2 py-1 text-ink-soft hover:text-ink disabled:opacity-30"
             >
               redo
@@ -331,63 +357,57 @@ export function SongEditorPage() {
           {song.capo > 0 && <p className="mt-2 text-xs text-ink-faint">capo: {song.capo}</p>}
         </div>
 
-        <div>
-          {blocksHistory.value.map((block) => {
-            switch (block.type) {
-              case 'lyric':
-                return (
-                  <LyricLineBlock
-                    key={block.id}
-                    block={block}
-                    onChange={updateBlock}
-                    onDelete={() => deleteBlock(block.id)}
-                    onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
-                    transposeOffset={transposeOffset}
-                    autoFocus={block.id === newestBlockId}
-                  />
-                );
-              case 'chordBars':
-                return (
-                  <ChordBarsBlockEditor
-                    key={block.id}
-                    block={block}
-                    transposeOffset={transposeOffset}
-                    onChange={updateBlock}
-                    onDelete={() => deleteBlock(block.id)}
-                    onChordClick={(barIndex, chordIndex, rect) => setOpenPopover({ kind: 'bar', blockId: block.id, barIndex, chordIndex, rect })}
-                  />
-                );
-              case 'tab':
-                return (
-                  <TabBlockEditor
-                    key={block.id}
-                    block={block}
-                    tuning={song.tuning}
-                    onChange={updateBlock}
-                    onDelete={() => deleteBlock(block.id)}
-                  />
-                );
-              case 'picking':
-                return (
-                  <PickingPatternBlockEditor
-                    key={block.id}
-                    block={block}
-                    patterns={patterns}
-                    transposeOffset={transposeOffset}
-                    onChange={updateBlock}
-                    onDelete={() => deleteBlock(block.id)}
-                    onCreatePattern={addPattern}
-                    onChordClick={(rect) => setOpenPopover({ kind: 'picking', blockId: block.id, rect })}
-                  />
-                );
-              case 'section':
-                return (
-                  <SectionLabelBlockEditor key={block.id} block={block} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
-                );
-              default:
-                return null;
-            }
-          })}
+        <div ref={containerRef} className="relative min-h-60">
+          {blocks.map((block) => (
+            <div key={block.id} data-block-id={block.id}>
+              {block.type === 'lyric' && (
+                <LyricLineBlock
+                  block={block}
+                  onChange={updateBlock}
+                  onDelete={() => deleteBlock(block.id)}
+                  onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
+                  transposeOffset={transposeOffset}
+                  autoFocus={block.id === newestBlockId}
+                />
+              )}
+              {block.type === 'chordBars' && (
+                <ChordBarsBlockEditor
+                  block={block}
+                  transposeOffset={transposeOffset}
+                  onChange={updateBlock}
+                  onDelete={() => deleteBlock(block.id)}
+                  onChordClick={(barIndex, chordIndex, rect) => setOpenPopover({ kind: 'bar', blockId: block.id, barIndex, chordIndex, rect })}
+                />
+              )}
+              {block.type === 'tab' && (
+                <TabBlockEditor block={block} tuning={song.tuning} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
+              )}
+              {block.type === 'picking' && (
+                <PickingPatternBlockEditor
+                  block={block}
+                  patterns={patterns}
+                  transposeOffset={transposeOffset}
+                  onChange={updateBlock}
+                  onDelete={() => deleteBlock(block.id)}
+                  onCreatePattern={addPattern}
+                  onChordClick={(rect) => setOpenPopover({ kind: 'picking', blockId: block.id, rect })}
+                />
+              )}
+              {block.type === 'section' && (
+                <SectionLabelBlockEditor block={block} onChange={updateBlock} onDelete={() => deleteBlock(block.id)} />
+              )}
+            </div>
+          ))}
+
+          <AnnotationLayer
+            containerRef={containerRef}
+            annotations={annotations}
+            onChange={updateAnnotations}
+            active={addingComment}
+            onPlaced={() => setAddingComment(false)}
+            visible
+            layoutVersion={blocks.length}
+          />
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
