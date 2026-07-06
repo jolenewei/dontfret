@@ -15,6 +15,7 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
+    "tesseract.js": "^7.0.0",
     "tone": "^15.1.22",
     "uuid": "^14.0.1",
     "zustand": "^5.0.14"

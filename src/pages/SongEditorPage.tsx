@@ -19,6 +19,8 @@ import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
+import { songToChordPro } from '../lib/chordpro/export';
+import { downloadTextFile, slugify } from '../lib/download';
 import type { Annotation, Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
 import type { ChordTarget } from '../types/chordTarget';
 
@@ -332,6 +334,12 @@ export function SongEditorPage() {
           <span className="w-12 text-xs text-ink-faint">
             {saveStatus === 'saving' ? 'saving…' : saveStatus === 'saved' ? 'saved' : ''}
           </span>
+          <button
+            onClick={() => downloadTextFile(`${slugify(song.title)}.cho`, songToChordPro(song))}
+            className="text-xs text-ink-faint hover:text-ink"
+          >
+            export
+          </button>
           <button onClick={handleDelete} className="text-xs text-ink-faint hover:text-warn">
             delete song
           </button>

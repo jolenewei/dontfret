@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSongStore } from '../store/useSongStore';
 import { useCollectionStore } from '../store/useCollectionStore';
 import { formatDate } from '../lib/formatDate';
+import { exportAllSongs } from '../lib/chordpro/export';
+import { chordProToSongData, type ImportedSongData } from '../lib/chordpro/import';
+import { importScreenshotViaOCR } from '../lib/screenshotImport';
+import { downloadTextFile } from '../lib/download';
 import type { Song, SongStatus } from '../types';
 
 const STATUS_FILTERS: (SongStatus | 'all')[] = ['all', 'wishlist', 'learning', 'rusty', 'solid'];
@@ -29,6 +33,10 @@ export function HomePage() {
   const [collectionFilter, setCollectionFilter] = useState<'all' | string>('all');
   const [sortMode, setSortMode] = useState<SortMode>('created');
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importingScreenshot, setImportingScreenshot] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const screenshotInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchSongs();
@@ -38,6 +46,51 @@ export function HomePage() {
   async function handleAdd() {
     const song = await addSong();
     navigate(`/song/${song.id}`);
+  }
+
+  function handleExportAll() {
+    downloadTextFile('dont-fret-library.cho', exportAllSongs(songs));
+  }
+
+  async function landImportedSong(imported: ImportedSongData) {
+    const song = await addSong({
+      title: imported.title,
+      artist: imported.artist,
+      key: imported.key,
+      bpm: imported.bpm,
+      capo: imported.capo,
+      tuning: imported.tuning,
+      blocks: imported.blocks,
+    });
+    navigate(`/song/${song.id}`);
+  }
+
+  async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    try {
+      const text = await file.text();
+      await landImportedSong(chordProToSongData(text));
+    } catch {
+      setImportError("couldn't read that file — make sure it's a ChordPro (.cho/.crd/.pro/.txt) file.");
+    }
+  }
+
+  async function handleImportScreenshot(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    setImportingScreenshot(true);
+    try {
+      await landImportedSong(await importScreenshotViaOCR(file));
+    } catch {
+      setImportError("couldn't read that screenshot — try a clearer image, or use ChordPro import instead.");
+    } finally {
+      setImportingScreenshot(false);
+    }
   }
 
   const visibleSongs = useMemo(() => {
@@ -101,12 +154,38 @@ export function HomePage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-6 py-10">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-lg text-ink">your songs</h1>
-          <button onClick={handleAdd} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white">
-            add song
-          </button>
+          <div className="flex items-center gap-2">
+            <input ref={fileInputRef} type="file" accept=".cho,.crd,.pro,.txt" onChange={handleImportFile} className="hidden" />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-lg border border-line px-3 py-2 text-xs text-ink-soft hover:text-ink"
+            >
+              import
+            </button>
+            <input ref={screenshotInputRef} type="file" accept="image/*" onChange={handleImportScreenshot} className="hidden" />
+            <button
+              onClick={() => screenshotInputRef.current?.click()}
+              disabled={importingScreenshot}
+              className="rounded-lg border border-line px-3 py-2 text-xs text-ink-soft hover:text-ink disabled:opacity-50"
+            >
+              {importingScreenshot ? 'reading screenshot…' : 'import screenshot'}
+            </button>
+            {songs.length > 0 && (
+              <button
+                onClick={handleExportAll}
+                className="rounded-lg border border-line px-3 py-2 text-xs text-ink-soft hover:text-ink"
+              >
+                export all
+              </button>
+            )}
+            <button onClick={handleAdd} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white">
+              add song
+            </button>
+          </div>
         </div>
+        {importError && <p className="mb-4 text-xs text-warn">{importError}</p>}
 
         {songs.length > 0 && (
           <div className="mb-6 space-y-3">
