@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
 import { SongEditorPage } from './pages/SongEditorPage';
+import { SharedSongPage } from './pages/SharedSongPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -24,6 +25,7 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route path="/s/:token" element={<SharedSongPage />} />
     </Routes>
   );
 }

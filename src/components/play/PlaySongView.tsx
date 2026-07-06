@@ -16,7 +16,8 @@ interface Props {
   transposeOffset: number;
   onTransposeChange: (offset: number) => void;
   onChordClick: (target: ChordTarget, rect: DOMRect) => void;
-  onExitPlay: () => void;
+  onExitPlay?: () => void; // omit for a public/shared view with no edit mode to return to
+  footer?: React.ReactNode;
 }
 
 const FONT_SIZE_KEY = 'dontfret:play-font-size';
@@ -25,7 +26,7 @@ const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 48;
 const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
 
-export function PlaySongView({ song, blocks, annotations, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay }: Props) {
+export function PlaySongView({ song, blocks, annotations, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay, footer }: Props) {
   const [fontSize, setFontSize] = useState(() => {
     const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
     return saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE ? saved : DEFAULT_FONT_SIZE;
@@ -84,9 +85,15 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <button onClick={onExitPlay} className="text-sm text-ink-faint hover:text-ink">
-          done
-        </button>
+        {onExitPlay ? (
+          <button onClick={onExitPlay} className="text-sm text-ink-faint hover:text-ink">
+            done
+          </button>
+        ) : (
+          <div className="text-sm font-bold tracking-wide">
+            <span className="text-accent">▚</span> don't fret
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-ink-faint">
           <div className="flex items-center gap-1">
@@ -190,6 +197,8 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
           {scrolling ? 'stop' : 'autoscroll'}
         </button>
       </div>
+
+      {footer}
     </div>
   );
 }

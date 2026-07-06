@@ -14,6 +14,7 @@ import { SectionLabelBlockEditor } from '../components/editor/SectionLabelBlockE
 import { TuningPicker } from '../components/editor/TuningPicker';
 import { RepertoirePanel } from '../components/editor/RepertoirePanel';
 import { VoiceMemoPanel } from '../components/editor/VoiceMemoPanel';
+import { SharePanel } from '../components/editor/SharePanel';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
@@ -391,6 +392,10 @@ export function SongEditorPage() {
 
         <div className="mb-10">
           <VoiceMemoPanel songId={song.id} memos={song.voiceMemos} onChange={(voiceMemos) => editSong(song.id, { voiceMemos })} />
+        </div>
+
+        <div className="mb-10">
+          <SharePanel song={song} onChange={(patch) => editSong(song.id, patch)} />
         </div>
 
         <div ref={containerRef} className="relative min-h-60">
