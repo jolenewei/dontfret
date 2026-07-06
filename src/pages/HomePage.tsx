@@ -8,6 +8,7 @@ import { exportAllSongs } from '../lib/chordpro/export';
 import { chordProToSongData, type ImportedSongData } from '../lib/chordpro/import';
 import { importScreenshotViaOCR } from '../lib/screenshotImport';
 import { downloadTextFile } from '../lib/download';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { Song, SongStatus } from '../types';
 
 const STATUS_FILTERS: (SongStatus | 'all')[] = ['all', 'wishlist', 'learning', 'rusty', 'solid'];
@@ -35,6 +36,7 @@ export function HomePage() {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingScreenshot, setImportingScreenshot] = useState(false);
+  const [deletingSong, setDeletingSong] = useState<Song | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
 
@@ -141,13 +143,13 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <div className="text-sm font-bold tracking-wide">
+      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+        <div className="shrink-0 text-sm font-bold tracking-wide">
           <span className="text-accent">▚</span> don't fret
         </div>
-        <div className="flex items-center gap-3 text-xs text-ink-faint">
-          <span>{user?.email}</span>
-          <button onClick={() => signOut()} className="rounded-full border border-line px-3 py-1 hover:text-ink">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-ink-faint sm:gap-3">
+          <span className="hidden truncate sm:inline">{user?.email}</span>
+          <button onClick={() => signOut()} className="shrink-0 rounded-full border border-line px-3 py-1 hover:text-ink">
             sign out
           </button>
         </div>
@@ -290,7 +292,7 @@ export function HomePage() {
                   </div>
                 </button>
                 <button
-                  onClick={() => removeSong(song.id)}
+                  onClick={() => setDeletingSong(song)}
                   className="absolute right-3 top-3 hidden text-xs text-ink-faint hover:text-warn group-hover:block"
                 >
                   delete
@@ -300,6 +302,17 @@ export function HomePage() {
           </div>
         )}
       </main>
+
+      {deletingSong && (
+        <ConfirmDialog
+          message={`delete "${deletingSong.title || 'untitled song'}"? this can't be undone.`}
+          onConfirm={() => {
+            removeSong(deletingSong.id);
+            setDeletingSong(null);
+          }}
+          onCancel={() => setDeletingSong(null)}
+        />
+      )}
     </div>
   );
 }

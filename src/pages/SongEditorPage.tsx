@@ -18,6 +18,7 @@ import { SharePanel } from '../components/editor/SharePanel';
 import { ChordPopover } from '../components/chords/ChordPopover';
 import { PlaySongView } from '../components/play/PlaySongView';
 import { AnnotationLayer } from '../components/annotations/AnnotationLayer';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { resolveVoicing } from '../lib/chordEngine/resolve';
 import { transposeChordName } from '../lib/chordEngine/chordName';
 import { songToChordPro } from '../lib/chordpro/export';
@@ -71,6 +72,7 @@ export function SongEditorPage() {
   const [transposeOffset, setTransposeOffset] = useState(0);
   const [openPopover, setOpenPopover] = useState<OpenPopover | null>(null);
   const [mode, setMode] = useState<'edit' | 'play'>('edit');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [addingComment, setAddingComment] = useState(false);
 
   // Load (or reload) the working copy whenever we land on a different song.
@@ -132,6 +134,7 @@ export function SongEditorPage() {
 
   async function handleDelete() {
     if (!song) return;
+    setConfirmingDelete(false);
     await removeSong(song.id);
     navigate('/home');
   }
@@ -272,12 +275,12 @@ export function SongEditorPage() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
         <button onClick={() => navigate('/home')} className="text-sm text-ink-faint hover:text-ink">
           ← back
         </button>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <button
             onClick={() => setMode('play')}
             className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-white"
@@ -341,7 +344,7 @@ export function SongEditorPage() {
           >
             export
           </button>
-          <button onClick={handleDelete} className="text-xs text-ink-faint hover:text-warn">
+          <button onClick={() => setConfirmingDelete(true)} className="text-xs text-ink-faint hover:text-warn">
             delete song
           </button>
         </div>
@@ -484,6 +487,14 @@ export function SongEditorPage() {
           }}
           onClose={() => setOpenPopover(null)}
           onSaveVoicing={handleSaveVoicing}
+        />
+      )}
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          message={`delete "${song.title || 'untitled song'}"? this can't be undone.`}
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmingDelete(false)}
         />
       )}
     </div>
