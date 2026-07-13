@@ -26,7 +26,10 @@ const DEFAULT_FONT_SIZE = 24;
 const MOBILE_DEFAULT_FONT_SIZE = 17;
 const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 48;
-const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
+const DEFAULT_SPEED = 60; // px/sec — fast enough to be unmistakable at a glance
+const MIN_SPEED = 20; // below this, movement is too subtle to register as "working"
+const MAX_SPEED = 200;
+const SPEED_STEP = 20;
 
 export function PlaySongView({ song, blocks, annotations, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay, footer }: Props) {
   const [fontSize, setFontSize] = useState(() => {
@@ -41,7 +44,6 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
   const contentRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | undefined>(undefined);
   const lastTsRef = useRef<number | undefined>(undefined);
-  const speedEstimatedRef = useRef(false);
 
   useWakeLock(true);
 
@@ -54,13 +56,6 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
       lastTsRef.current = undefined;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       return;
-    }
-
-    const container = scrollRef.current;
-    if (container && song.durationSeconds && !speedEstimatedRef.current) {
-      const scrollable = container.scrollHeight - container.clientHeight;
-      if (scrollable > 0) setSpeed(scrollable / song.durationSeconds);
-      speedEstimatedRef.current = true;
     }
 
     function step(ts: number) {
@@ -104,20 +99,14 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
           <div className="flex items-center gap-1.5">
             <span className="mr-0.5">speed</span>
             <button
-              onClick={() => {
-                speedEstimatedRef.current = true;
-                setSpeed((s) => Math.max(5, s - 10));
-              }}
+              onClick={() => setSpeed((s) => Math.max(MIN_SPEED, s - SPEED_STEP))}
               className="rounded-full border border-line px-2 py-1 hover:border-accent-dim hover:text-ink"
             >
               −
             </button>
             <span className="w-6 text-center text-ink-soft">{speed}</span>
             <button
-              onClick={() => {
-                speedEstimatedRef.current = true;
-                setSpeed((s) => Math.min(150, s + 10));
-              }}
+              onClick={() => setSpeed((s) => Math.min(MAX_SPEED, s + SPEED_STEP))}
               className="rounded-full border border-line px-2 py-1 hover:border-accent-dim hover:text-ink"
             >
               +
