@@ -1,0 +1,14 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Client-side routing (react-router-dom) — without this, refreshing on
+# any route other than "/" (e.g. /song/:id) 404s, since Netlify would
+# otherwise look for a matching static file instead of index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

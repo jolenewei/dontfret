@@ -22,6 +22,7 @@ interface SongRow {
   voice_memos: Song['voiceMemos'];
   collection_ids: string[];
   sort_index: number;
+  strumming_patterns: Song['strummingPatterns'];
   visibility: Song['visibility'];
   share_token: string | null;
   share_includes_annotations: boolean;
@@ -49,6 +50,7 @@ function rowToSong(row: SongRow): Song {
     voiceMemos: row.voice_memos ?? [],
     collectionIds: row.collection_ids ?? [],
     sortIndex: row.sort_index,
+    strummingPatterns: row.strumming_patterns ?? [],
     visibility: row.visibility,
     shareToken: row.share_token,
     shareIncludesAnnotations: row.share_includes_annotations,
