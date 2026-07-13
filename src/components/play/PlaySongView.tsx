@@ -23,6 +23,7 @@ interface Props {
 
 const FONT_SIZE_KEY = 'dontfret:play-font-size';
 const DEFAULT_FONT_SIZE = 24;
+const MOBILE_DEFAULT_FONT_SIZE = 17;
 const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 48;
 const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
@@ -30,7 +31,8 @@ const DEFAULT_SPEED = 30; // px/sec fallback when no durationSeconds is set
 export function PlaySongView({ song, blocks, annotations, patterns, transposeOffset, onTransposeChange, onChordClick, onExitPlay, footer }: Props) {
   const [fontSize, setFontSize] = useState(() => {
     const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
-    return saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE ? saved : DEFAULT_FONT_SIZE;
+    if (saved >= MIN_FONT_SIZE && saved <= MAX_FONT_SIZE) return saved;
+    return window.innerWidth < 640 ? MOBILE_DEFAULT_FONT_SIZE : DEFAULT_FONT_SIZE;
   });
   const [scrolling, setScrolling] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
@@ -85,19 +87,51 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-        {onExitPlay ? (
-          <button onClick={onExitPlay} className="text-sm text-ink-faint hover:text-ink">
-            done
-          </button>
-        ) : (
+      <header className="border-b border-line px-4 py-3">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             <FretMark size={20} className="text-accent" />
             <span className="font-display text-sm font-bold text-ink">don't fret</span>
           </div>
-        )}
+          {onExitPlay && (
+            <button onClick={onExitPlay} className="text-sm text-ink-faint hover:text-ink">
+              done
+            </button>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-ink-faint">
+          <div className="flex items-center gap-1.5">
+            <span className="mr-0.5">speed</span>
+            <button
+              onClick={() => {
+                speedEstimatedRef.current = true;
+                setSpeed((s) => Math.max(5, s - 10));
+              }}
+              className="rounded-full border border-line px-2 py-1 hover:border-accent-dim hover:text-ink"
+            >
+              −
+            </button>
+            <span className="w-6 text-center text-ink-soft">{speed}</span>
+            <button
+              onClick={() => {
+                speedEstimatedRef.current = true;
+                setSpeed((s) => Math.min(150, s + 10));
+              }}
+              className="rounded-full border border-line px-2 py-1 hover:border-accent-dim hover:text-ink"
+            >
+              +
+            </button>
+          </div>
+          <button
+            onClick={() => setScrolling((s) => !s)}
+            className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          >
+            {scrolling ? 'stop' : 'autoscroll'}
+          </button>
+
+          <div className="h-4 w-px bg-line" />
+
           <div className="flex items-center gap-1">
             transpose
             <button onClick={() => onTransposeChange(transposeOffset - 1)} className="rounded-full border border-line px-2 py-1 hover:text-ink">
@@ -178,37 +212,6 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
 
           <div style={{ height: '40vh' }} />
         </div>
-      </div>
-
-      <div className="flex items-center justify-center gap-4 border-t border-line px-4 py-3">
-        <div className="flex items-center gap-1.5 text-xs text-ink-faint">
-          <span className="mr-0.5">speed</span>
-          <button
-            onClick={() => {
-              speedEstimatedRef.current = true;
-              setSpeed((s) => Math.max(5, s - 10));
-            }}
-            className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
-          >
-            −
-          </button>
-          <span className="w-6 text-center text-ink-soft">{speed}</span>
-          <button
-            onClick={() => {
-              speedEstimatedRef.current = true;
-              setSpeed((s) => Math.min(150, s + 10));
-            }}
-            className="rounded-full border border-line px-2 py-1 text-ink-soft hover:border-accent-dim hover:text-ink"
-          >
-            +
-          </button>
-        </div>
-        <button
-          onClick={() => setScrolling((s) => !s)}
-          className="rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white"
-        >
-          {scrolling ? 'stop' : 'autoscroll'}
-        </button>
       </div>
 
       {footer}
