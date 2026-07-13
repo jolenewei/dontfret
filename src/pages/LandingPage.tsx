@@ -28,7 +28,7 @@ export function LandingPage() {
       <div className="w-full max-w-xs">
         <button
           onClick={handleGoogle}
-          className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-white bg-black py-3 text-sm text-white hover:bg-white/10"
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm text-white hover:opacity-90"
         >
           <GoogleIcon />
           continue with google
