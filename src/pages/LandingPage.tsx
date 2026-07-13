@@ -1,59 +1,20 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FretMark } from '../components/FretMark';
 
-type ActiveForm = 'none' | 'signin' | 'signup';
-
 export function LandingPage() {
-  const { user, loading, signIn, signUp, signInWithGoogle } = useAuth();
-  const [activeForm, setActiveForm] = useState<ActiveForm>('none');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { user, loading, signInWithGoogle } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   if (!loading && user) {
     return <Navigate to="/home" replace />;
   }
 
-  function friendlyError(message: string): string {
-    const lower = message.toLowerCase();
-    if (lower.includes('invalid login')) return "that email or password doesn't look right.";
-    if (lower.includes('already registered')) return 'that email already has an account — try logging in instead.';
-    if (lower.includes('password')) return lower;
-    return "couldn't do that — " + lower;
-  }
-
-  function openForm(form: 'signin' | 'signup') {
-    setError(null);
-    setInfo(null);
-    setEmail('');
-    setPassword('');
-    setActiveForm(form);
-  }
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setInfo(null);
-    setSubmitting(true);
-
-    const result = activeForm === 'signin' ? await signIn(email, password) : await signUp(email, password);
-
-    if (result.error) {
-      setError(friendlyError(result.error));
-    } else if (activeForm === 'signup') {
-      setInfo('check your email to confirm your account, then log in.');
-    }
-    setSubmitting(false);
-  }
-
   async function handleGoogle() {
     setError(null);
     const result = await signInWithGoogle();
-    if (result.error) setError(friendlyError(result.error));
+    if (result.error) setError("couldn't do that — " + result.error.toLowerCase());
   }
 
   return (
@@ -65,77 +26,14 @@ export function LandingPage() {
       <p className="mb-10 text-base italic text-accent">forgot how it goes? don't fret!</p>
 
       <div className="w-full max-w-xs">
-        {activeForm === 'none' ? (
-          <div className="flex flex-col gap-3">
-            <button
-              onClick={() => openForm('signin')}
-              className="w-full rounded-full bg-accent py-3 text-sm font-semibold text-white hover:opacity-90"
-            >
-              log in
-            </button>
-            <button
-              onClick={() => openForm('signup')}
-              className="w-full rounded-full border-2 border-white bg-black py-3 text-sm font-semibold text-white hover:bg-white/10"
-            >
-              sign up
-            </button>
-
-            <div className="my-1 flex items-center gap-3 text-xs text-ink-faint">
-              <div className="h-px flex-1 bg-line" />
-              or
-              <div className="h-px flex-1 bg-line" />
-            </div>
-
-            <button
-              onClick={handleGoogle}
-              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-white bg-black py-3 text-sm text-white hover:bg-white/10"
-            >
-              <GoogleIcon />
-              continue with google
-            </button>
-            {error && <p className="text-xs text-info">{error}</p>}
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="text-left">
-            <button
-              type="button"
-              onClick={() => setActiveForm('none')}
-              className="mb-4 text-xs text-ink-faint hover:text-ink"
-            >
-              ← back
-            </button>
-
-            <input
-              type="email"
-              required
-              autoFocus
-              placeholder="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mb-3 w-full rounded-full border-2 border-white bg-black px-4 py-3 text-sm text-white outline-none placeholder-white/40 focus:border-accent"
-            />
-            <input
-              type="password"
-              required
-              minLength={6}
-              placeholder="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mb-4 w-full rounded-full border-2 border-white bg-black px-4 py-3 text-sm text-white outline-none placeholder-white/40 focus:border-accent"
-            />
-
-            {error && <p className="mb-3 text-xs text-info">{error}</p>}
-            {info && <p className="mb-3 text-xs text-good">{info}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-full bg-accent py-3 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {submitting ? 'one sec…' : activeForm === 'signin' ? 'log in' : 'create account'}
-            </button>
-          </form>
-        )}
+        <button
+          onClick={handleGoogle}
+          className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-white bg-black py-3 text-sm text-white hover:bg-white/10"
+        >
+          <GoogleIcon />
+          continue with google
+        </button>
+        {error && <p className="mt-3 text-xs text-info">{error}</p>}
       </div>
     </div>
   );
