@@ -41,7 +41,7 @@ export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCol
                     setEditingStatus(false);
                   }}
                   className={`rounded-full border px-2.5 py-1 text-xs ${
-                    s === song.status ? 'border-accent bg-accent text-white' : 'border-line text-ink-soft hover:text-ink'
+                    s === song.status ? 'border-accent bg-accent-soft text-accent' : 'border-line text-ink-soft hover:text-ink'
                   }`}
                 >
                   {STATUS_LABELS[s]}

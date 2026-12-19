@@ -97,7 +97,7 @@ export function PickingPatternBlockEditor({
             <button onClick={() => setCreating(false)} className="rounded-full border border-line px-2.5 py-1 text-ink-faint hover:text-ink">
               cancel
             </button>
-            <button onClick={handleSaveNewPattern} className="rounded-full bg-accent px-2.5 py-1 font-medium text-white">
+            <button onClick={handleSaveNewPattern} className="pen-action px-2.5 py-1 font-medium">
               save pattern
             </button>
           </div>

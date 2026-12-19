@@ -29,7 +29,7 @@ export function FretGridEditor({ tuning, frets, onChange }: Props) {
                   key={col}
                   onClick={() => setString(stringIndex, value)}
                   className={`h-6 w-6 rounded text-[11px] ${
-                    active ? 'bg-accent text-white' : 'bg-panel-2 text-ink-faint hover:text-ink'
+                    active ? 'ring-1 ring-ink bg-white text-ink' : 'bg-panel-2 text-ink-faint hover:text-ink'
                   }`}
                 >
                   {col}

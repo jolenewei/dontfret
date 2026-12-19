@@ -54,7 +54,7 @@ export function ChordDiagram({ voicing, size = 120 }: Props) {
       })}
 
       {/* nut (thick line) only when the window starts at fret 1 */}
-      <rect x={padSide} y={padTop} width={gridW} height={voicing.baseFret === 1 ? 3 : 1} fill={voicing.baseFret === 1 ? '#ececed' : '#2a2a2e'} />
+      <rect x={padSide} y={padTop} width={gridW} height={voicing.baseFret === 1 ? 3 : 1} fill={voicing.baseFret === 1 ? '#232322' : '#2a2a2e'} />
 
       {/* fret lines */}
       {Array.from({ length: FRETS }).map((_, i) => (
@@ -82,7 +82,7 @@ export function ChordDiagram({ voicing, size = 120 }: Props) {
           width={(Math.max(...row1Strings) - Math.min(...row1Strings)) * colStep + width * 0.07}
           height={width * 0.07}
           rx={width * 0.035}
-          fill="#6744b3"
+          fill="var(--color-accent)"
         />
       )}
 
@@ -92,7 +92,7 @@ export function ChordDiagram({ voicing, size = 120 }: Props) {
         if (showBarre && row === 1) return null;
         const x = padSide + i * colStep;
         const y = padTop + (row - 0.5) * rowStep;
-        return <circle key={i} cx={x} cy={y} r={width * 0.055} fill="#6744b3" />;
+        return <circle key={i} cx={x} cy={y} r={width * 0.055} fill="var(--color-accent)" />;
       })}
     </svg>
   );

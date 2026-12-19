@@ -1,3 +1,4 @@
+import { RecordDisc } from '../components/RecordDisc';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
@@ -78,8 +79,8 @@ export function SongEditorPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [addingComment, setAddingComment] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
-  const [titleDraft, setTitleDraft] = useState('');
-  const [artistDraft, setArtistDraft] = useState('');
+  const [titleDraft, setTitleDraft] = useState(song?.title ?? '');
+  const [artistDraft, setArtistDraft] = useState(song?.artist ?? '');
 
   const chordNames = useMemo(() => {
     const raw = collectChordNames(blocks);
@@ -155,7 +156,7 @@ export function SongEditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!loaded) {
+  if (!loaded && !song) {
     return <div className="flex h-screen items-center justify-center text-ink-faint text-sm">loading…</div>;
   }
 
@@ -163,7 +164,7 @@ export function SongEditorPage() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 text-ink-faint text-sm">
         <p>couldn't find that song.</p>
-        <button onClick={() => navigate('/home')} className="text-accent hover:underline">
+        <button onClick={() => navigate('/home', { viewTransition: true })} className="text-accent hover:underline">
           back to your songs
         </button>
       </div>
@@ -313,15 +314,15 @@ export function SongEditorPage() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
-        <button onClick={() => navigate('/home')} className="text-sm font-medium text-ink-soft hover:text-ink">
-          ← back
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
+        <button onClick={() => navigate('/home', { viewTransition: true })} className="font-display text-2xl font-bold text-ink">
+          ← your songs
         </button>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <button
             onClick={() => setMode('play')}
-            className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+            className="pen-action px-4 py-1.5 text-xs font-semibold hover:opacity-90"
           >
             ▶ play
           </button>
@@ -396,10 +397,10 @@ export function SongEditorPage() {
         </div>
       </header>
 
-      <main className="px-6 py-10">
-        <div className="flex flex-col lg:grid lg:grid-cols-[260px_42rem_280px] lg:justify-center lg:gap-16">
+      <main className="song-sheet px-4 py-8 sm:px-6">
+        <div className="flex flex-col lg:grid lg:grid-cols-[minmax(210px,250px)_minmax(0,42rem)_minmax(220px,260px)] lg:justify-center lg:gap-6 xl:gap-12">
           <div className={`order-2 mt-10 lg:order-1 lg:mt-0 lg:block ${showDetails ? 'block' : 'hidden'}`}>
-            <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24">
               <ChordChartPanel names={chordNames} song={song} ownerVoicings={ownerVoicings} />
               <StrummingPatternsPanel
                 patterns={song.strummingPatterns}
@@ -409,18 +410,23 @@ export function SongEditorPage() {
           </div>
 
           <div className="order-1 mx-auto w-full max-w-2xl lg:order-2 lg:mx-0">
-            <input
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              placeholder="song title"
-              className="font-display mb-1 w-full border-none bg-transparent text-4xl font-bold text-ink outline-none placeholder-ink-faint"
-            />
-            <input
-              value={artistDraft}
-              onChange={(e) => setArtistDraft(e.target.value)}
-              placeholder="artist"
-              className="mb-6 w-full border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
-            />
+            <div className="mb-8 flex items-center gap-5">
+              <RecordDisc id={song.id} />
+              <div className="min-w-0 flex-1">
+                <input
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  placeholder="song title"
+                  className="font-display mb-1 w-full rounded-xl px-2 border-none bg-transparent text-4xl sm:text-5xl font-bold text-ink outline-none placeholder-ink-faint"
+                />
+                <input
+                  value={artistDraft}
+                  onChange={(e) => setArtistDraft(e.target.value)}
+                  placeholder="artist"
+                  className="w-full rounded-xl px-2 border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
+                />
+              </div>
+            </div>
 
             <button
               onClick={() => setShowDetails((v) => !v)}
@@ -454,7 +460,7 @@ export function SongEditorPage() {
               />
             </div>
 
-            <div ref={containerRef} className="relative min-h-60">
+            <div ref={containerRef} className={`relative ${blocks.length || annotations.length || addingComment ? 'min-h-60' : ''}`}>
               {blocks.map((block) => (
                 <div key={block.id} data-block-id={block.id}>
                   {block.type === 'lyric' && (
@@ -507,7 +513,7 @@ export function SongEditorPage() {
               />
             </div>
 
-            <div className={`mt-2 flex-wrap items-center gap-4 text-xs lg:flex ${showDetails ? 'flex' : 'hidden'}`}>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs [&>button]:rounded-full [&>button]:border [&>button]:border-line [&>button]:px-3 [&>button]:py-2">
               <button onClick={() => addBlock('lyric')} className="text-ink-faint hover:text-accent">
                 + lyric line
               </button>
@@ -527,12 +533,12 @@ export function SongEditorPage() {
           </div>
 
           <aside className={`order-3 mt-10 lg:mt-0 lg:block ${showDetails ? 'block' : 'hidden'}`}>
-            <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24">
               <div className="rounded-2xl border border-line bg-panel p-4">
                 <button
                   onClick={() => setAddingComment((v) => !v)}
                   className={`w-full rounded-full border px-3 py-2 text-xs font-medium ${
-                    addingComment ? 'border-accent bg-accent text-white' : 'border-line text-ink-soft hover:border-accent-dim hover:text-ink'
+                    addingComment ? 'border-accent bg-panel-2 text-ink' : 'border-line text-ink-soft hover:border-accent-dim hover:text-ink'
                   }`}
                 >
                   {addingComment ? 'click anywhere to place…' : '+ add comment'}
@@ -547,7 +553,7 @@ export function SongEditorPage() {
                   value={song.notes}
                   onChange={(e) => editSong(song.id, { notes: e.target.value })}
                   placeholder="anything you want to remember about this song…"
-                  className="h-28 w-full resize-none rounded-xl border border-line bg-panel-2 p-2.5 text-xs text-ink outline-none placeholder-ink-faint focus:border-accent-dim"
+                  className="h-28 w-full resize-none rounded-xl border border-line bg-panel-2 p-2.5 text-xs text-ink outline-none placeholder-ink-faint"
                 />
               </div>
             </div>

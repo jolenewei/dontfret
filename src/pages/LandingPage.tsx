@@ -25,10 +25,10 @@ export function LandingPage() {
       <h1 className="font-display mb-2 text-6xl font-bold tracking-tight text-ink">don't fret</h1>
       <p className="mb-10 text-base italic text-accent">forgot how it goes? don't fret!</p>
 
-      <div className="w-full max-w-xs">
+      <div className="w-full max-w-64">
         <button
           onClick={handleGoogle}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm text-white hover:opacity-90"
+          className="flex w-full items-center justify-center gap-2 pen-action py-3 text-sm hover:opacity-90"
         >
           <GoogleIcon />
           continue with google

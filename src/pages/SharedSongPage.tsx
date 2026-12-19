@@ -104,11 +104,11 @@ export function SharedSongPage() {
           <div className="flex flex-wrap items-center justify-center gap-4 border-t border-line px-4 py-3 text-xs text-ink-faint">
             <span>made with don't fret</span>
             {user ? (
-              <button onClick={handleSaveCopy} disabled={saving} className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-60">
+              <button onClick={handleSaveCopy} disabled={saving} className="pen-action px-3 py-1 font-medium disabled:opacity-60">
                 {saving ? 'saving…' : 'save a copy'}
               </button>
             ) : (
-              <Link to="/" className="rounded-full bg-accent px-3 py-1 font-medium text-white">
+              <Link to="/" className="pen-action px-3 py-1 font-medium">
                 sign up to save a copy
               </Link>
             )}

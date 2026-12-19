@@ -19,7 +19,7 @@ export function ChordChartPanel({ names, song, ownerVoicings }: Props) {
           {names.map((name) => (
             <div key={name} className="flex flex-col items-center gap-1">
               <ChordDiagram voicing={resolveVoicing(name, { song, ownerVoicings })} size={64} />
-              <span className="truncate text-[11px] font-medium text-ink-soft">{name}</span>
+              <span className="truncate text-[11px] font-medium text-accent">{name}</span>
             </div>
           ))}
         </div>

@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0c0c0d;
-  --color-panel: #141416;
-  --color-panel-2: #1b1b1e;
-  --color-line: #2a2a2e;
-  --color-line-soft: #202024;
-  --color-ink: #ececed;
-  --color-ink-soft: #a8a8ad;
-  --color-ink-faint: #6f6f76;
-  --color-accent: #6744b3;
-  --color-accent-dim: #4a3a7a;
-  --color-good: #7bdc9a;
-  --color-warn: #e8a15a;
-  --color-danger: #e5484d;
-  --color-info: #5b9dd9;
+  --color-bg: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-2: #f6f6f3;
+  --color-line: #dfdfda;
+  --color-line-soft: #efefec;
+  --color-ink: #232322;
+  --color-ink-soft: #535451;
+  --color-ink-faint: #70716b;
+  --color-accent: #7845ba;
+  --color-accent-dim: #9677b7;
+  --color-accent-soft: #f4effa;
+  --color-good: #29744c;
+  --color-warn: #96511b;
+  --color-danger: #bc383c;
+  --color-info: #315b91;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
-  --font-display: "Space Grotesk", var(--font-sans);
+  --font-display: "Gaegu", "Segoe Print", cursive;
 }
 
 html,
@@ -47,12 +48,23 @@ body {
   outline-offset: 2px;
 }
 
-/* Higher-specificity opt-out for inputs that shouldn't get the purple
-   ring (e.g. the black/white comment box) — a bare :focus-visible rule
-   can lose to Tailwind's own focus-visible: variant depending on how
-   Tailwind wraps it, so this targets a dedicated class instead. */
-.no-focus-ring:focus-visible {
+@layer base {
+  input, textarea { border-radius: .625rem; }
+}
+
+/* Keep a visible focus cue without framing the text in a box. */
+:is(input, textarea, select):focus-visible {
   outline: none;
+  background-color: var(--color-accent-soft);
+  caret-color: var(--color-accent);
+}
+
+.no-focus-ring:focus-visible {
+  background-color: transparent;
+}
+
+@media (forced-colors: active) {
+  :is(input, textarea, select):focus-visible { outline: 2px solid Highlight; }
 }
 
 /* Chrome/Safari force a light autofill background regardless of the
@@ -75,4 +87,63 @@ input:-webkit-autofill:focus {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+button:enabled { cursor: pointer; }
+
+.font-display { font-weight: 400; }
+.pen-action {
+  border: 1.4px solid currentColor;
+  border-radius: 15px 11px 16px 10px / 12px 14px 10px 13px;
+  color: var(--color-accent);
+}
+.pen-action:hover { background: var(--color-accent-soft); }
+.status-tab {
+  position: relative;
+  padding-block: .5rem;
+  color: var(--color-ink-soft);
+}
+.status-tab:hover, .status-tab[aria-pressed=true] { color: var(--color-accent); }
+.status-tab[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto -2px 2px;
+  height: 4px;
+  border-top: 2px solid;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+}
+.record {
+  display: block;
+  width: 76%;
+  max-width: 10rem;
+  margin-inline: auto;
+  transition: transform .45s ease;
+}
+.disc-button:is(:hover, :focus-visible) .record {
+  transform: translateY(-5px) rotate(24deg);
+}
+.song-sheet .record { width: clamp(4rem, 8vw, 6rem); }
+.song-sheet .rounded-2xl.bg-panel {
+  border-color: transparent;
+  background: #f8f8f5;
+}
+.song-sheet .font-mono.uppercase {
+  font: 400 1.4rem/1.15 var(--font-display);
+  text-transform: lowercase;
+  letter-spacing: normal;
+  color: var(--color-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) {
+    animation-duration: .55s;
+    animation-timing-function: cubic-bezier(.22,.8,.25,1);
+  }
+  ::view-transition-image-pair(*) { animation: turn .55s ease-out; }
+  ::view-transition-image-pair(root) { animation: none; }
+  @keyframes turn { from { rotate: -150deg; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .disc-button:is(:hover, :focus-visible) .record { transform: none; }
 }

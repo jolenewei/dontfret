@@ -42,7 +42,7 @@ export function PickingPatternGrid({ steps, onChange, beats = 8 }: Props) {
                   disabled={!editable}
                   onClick={() => cycle(beat, stringNumber)}
                   className={`m-0.5 flex h-5 w-5 items-center justify-center rounded text-[10px] font-semibold ${
-                    finger ? 'bg-accent text-white' : 'bg-panel-2 text-ink-faint'
+                    finger ? 'ring-1 ring-ink bg-white text-ink' : 'bg-panel-2 text-ink-faint'
                   } ${editable ? 'hover:ring-1 hover:ring-accent-dim' : ''}`}
                 >
                   {finger ?? ''}

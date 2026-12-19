@@ -82,7 +82,7 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
-      <header className="border-b border-line px-4 py-3">
+      <header className="px-4 py-3">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             <FretMark size={20} className="text-accent" />
@@ -114,7 +114,7 @@ export function PlaySongView({ song, blocks, annotations, patterns, transposeOff
           </div>
           <button
             onClick={() => setScrolling((s) => !s)}
-            className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+            className="pen-action px-4 py-1.5 text-xs font-semibold hover:opacity-90"
           >
             {scrolling ? 'stop' : 'autoscroll'}
           </button>

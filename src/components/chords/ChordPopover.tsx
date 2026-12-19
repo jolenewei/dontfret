@@ -110,7 +110,7 @@ export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRe
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            className="w-24 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-line focus:ring-accent-dim"
+            className="w-24 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none"
           />
         )}
 
@@ -122,7 +122,7 @@ export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRe
               <button onClick={() => setDrawing(false)} className="rounded-full border border-line px-2.5 py-1 text-ink-faint hover:text-ink">
                 cancel
               </button>
-              <button onClick={applyDrawnName} className="rounded-full bg-accent px-2.5 py-1 font-medium text-white">
+              <button onClick={applyDrawnName} className="pen-action px-2.5 py-1 font-medium">
                 use this shape
               </button>
               <button
