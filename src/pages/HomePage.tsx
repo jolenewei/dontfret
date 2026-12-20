@@ -388,7 +388,17 @@ export function HomePage() {
                         onDrop={e => { e.preventDefault(); reorder(draggedId ?? '', song.id); setDraggedId(null); }}
                         className={`group relative min-w-0 rounded-2xl py-2 ${selected ? 'bg-accent-soft ring-1 ring-accent-dim' : ''}`}>
                         <button disabled={!!member || (organizing && busy)} aria-pressed={organizing ? selected : undefined}
-                          onClick={() => organizing ? selectSong(song.id) : navigate(`/song/${song.id}`, { viewTransition: true, state: { folder: folderKey } })}
+                          onClick={(event) => {
+                            if (organizing) return selectSong(song.id);
+                            const disc = event.currentTarget.querySelector('svg.record');
+                            const rect = disc?.getBoundingClientRect();
+                            const origin = disc && rect ? {
+                              x: rect.left + rect.width / 2,
+                              y: rect.top + rect.height / 2,
+                              size: disc.clientWidth,
+                            } : undefined;
+                            navigate(`/song/${song.id}`, { state: { folder: folderKey, origin } });
+                          }}
                           className="disc-button block w-full text-center disabled:opacity-50">
                           <RecordDisc id={song.id} />
                           <p className="mt-3 truncate font-display text-2xl text-ink">{title}</p>

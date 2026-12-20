@@ -1,9 +1,9 @@
 import { flushSync } from 'react-dom';
 import { shapeBase } from '../lib/chordEngine/library';
 import { RecordDisc } from '../components/RecordDisc';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FAVORITES, libraryFolders } from '../lib/collections';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
 import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
@@ -45,7 +45,10 @@ interface EditorDoc {
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const fromFolder = useLocation().state?.folder;
+  const { state } = useLocation();
+  const fromFolder = state?.folder;
+  const origin = useNavigationType() === 'PUSH' ? state?.origin : undefined;
+  const sheet = useRef<HTMLElement>(null);
   const libraryUrl = fromFolder ? `/home?tab=collections&collection=${encodeURIComponent(fromFolder)}` : '/home';
   const { songs, fetchSongs, editSong, removeSong } = useSongStore();
   const { voicings: ownerVoicings, fetchVoicings, addVoicing } = useCustomVoicingStore();
@@ -54,6 +57,29 @@ export function SongEditorPage() {
   const [loaded, setLoaded] = useState(false);
 
   const song = songs.find((s) => s.id === id);
+
+  // Move only the vinyl so the library and editor titles never overlap.
+  useLayoutEffect(() => {
+    const page = sheet.current;
+    const disc = page?.querySelector('svg.record');
+    if (!song?.id || !page || !disc) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const rect = disc.getBoundingClientRect();
+    const dx = origin ? origin.x - rect.left - rect.width / 2 : 0;
+    const dy = origin ? origin.y - rect.top - rect.height / 2 : 0;
+    const scale = origin ? origin.size / rect.width : 0.75;
+    const spin = disc.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(-330deg)` },
+      { transform: 'translate(0, 0) scale(1) rotate(0deg)' },
+    ], { duration: 680, easing: 'cubic-bezier(.22,.68,.26,1)' });
+    const fade = page.animate([{ opacity: 0.3 }, { opacity: 1 }], 180);
+    return () => {
+      spin.cancel();
+      fade.cancel();
+    };
+  }, [song?.id, origin]);
 
   useEffect(() => {
     if (!song) {
@@ -449,7 +475,7 @@ export function SongEditorPage() {
         </div>
       </header>
 
-      <main className="song-sheet px-4 py-8 sm:px-6">
+      <main ref={sheet} className="song-sheet px-4 py-8 sm:px-6">
         <div className="flex flex-col lg:grid lg:grid-cols-[minmax(210px,250px)_minmax(0,42rem)_minmax(220px,260px)] lg:justify-center lg:gap-6 xl:gap-12">
           <div className={`order-2 mt-10 lg:order-1 lg:mt-0 lg:block ${showDetails ? 'block' : 'hidden'}`}>
             <div className="flex flex-col gap-4 lg:sticky lg:top-24">
