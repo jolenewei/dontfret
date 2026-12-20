@@ -89,12 +89,15 @@ export function TuningPicker({ tuning, capo, onChangeTuning, onChangeCapo }: Pro
             autoFocus
             min={0}
             max={12}
-            value={capo}
+            defaultValue={capo}
             onClick={(e) => e.stopPropagation()}
-            onChange={(e) => onChangeCapo(Math.max(0, Math.min(12, Number(e.target.value) || 0)))}
-            onBlur={() => setEditingCapo(false)}
+            onBlur={e => {
+              const next = Math.max(0, Math.min(12, Number(e.target.value) || 0));
+              if (next !== capo) onChangeCapo(next);
+              setEditingCapo(false);
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === 'Escape') setEditingCapo(false);
+              if (e.key === 'Escape') setEditingCapo(false);
             }}
             className="w-16 rounded-xl border border-line bg-panel-2 px-2 py-1.5 text-sm text-ink outline-none"
           />

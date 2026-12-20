@@ -15,8 +15,8 @@ import { FretMark } from '../components/FretMark';
 import { STATUS_LABELS } from '../lib/songStatus';
 import type { Song, SongStatus } from '../types';
 
-const STATUS_FILTERS: (SongStatus | 'all')[] = ['all', 'wishlist', 'learning', 'rusty', 'solid'];
-const STATUS_ORDER: Record<SongStatus, number> = { wishlist: 0, learning: 1, rusty: 2, solid: 3 };
+const STATUS_FILTERS: (SongStatus | 'all')[] = ['all', 'wishlist', 'learning', 'solid'];
+const STATUS_ORDER: Record<SongStatus, number> = { wishlist: 0, learning: 1, solid: 2 };
 
 type SortMode = 'created' | 'alpha' | 'artist' | 'status' | 'custom';
 const SORT_LABEL: Record<SortMode, string> = {
@@ -147,7 +147,7 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
+      <header className="sm:sticky sm:top-0 z-10 flex items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
         <div className="flex shrink-0 items-center gap-2">
           <FretMark size={29} className="text-accent" />
           <span className="font-display text-3xl font-bold text-ink">don't fret</span>
@@ -156,7 +156,7 @@ export function HomePage() {
           <svg aria-hidden="true" className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <path d="M8 7C8 1 16 2 16 7S8 13 8 7ZM4 21C4 12 20 11 20 21Q12 22 4 21Z" />
           </svg>
-          <span className="truncate text-xs text-ink-soft">{user?.email}</span>
+          <span className="hidden truncate text-xs text-ink-soft sm:block">{user?.email}</span>
           <button
             onClick={() => signOut()}
             className="shrink-0 sm:pl-3 py-1.5 text-xs text-ink-soft hover:text-danger"
@@ -207,6 +207,7 @@ export function HomePage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
                 type="search" aria-label="search songs" placeholder="search songs…"
                 className="min-w-0 flex-1 w-36 rounded-md px-2 py-2 text-sm text-ink outline-none placeholder-ink-faint sm:w-auto"
               />

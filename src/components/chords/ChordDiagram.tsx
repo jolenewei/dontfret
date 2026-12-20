@@ -12,7 +12,7 @@ export function ChordDiagram({ voicing, size = 120 }: Props) {
   const width = size;
   const height = size * 1.15;
   const padTop = height * 0.18;
-  const padSide = width * 0.08;
+  const padSide = width * (voicing.baseFret > 1 ? 0.15 : 0.08);
   const gridW = width - padSide * 2;
   const gridH = height - padTop - height * 0.06;
   const colStep = gridW / (STRINGS - 1);
@@ -30,8 +30,8 @@ export function ChordDiagram({ voicing, size = 120 }: Props) {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={`${voicing.name} chord diagram`}>
       {voicing.baseFret > 1 && (
-        <text x={padSide - 4} y={padTop + rowStep * 0.7} fontSize={width * 0.09} fill="var(--color-ink-faint, #6f6f76)" textAnchor="end">
-          {voicing.baseFret}fr
+        <text x={padSide - 2} y={padTop + rowStep * 0.7} fontSize={width * 0.09} fill="var(--color-ink-faint, #6f6f76)" textAnchor="end">
+          {voicing.baseFret}
         </text>
       )}
 

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { VoiceMemo } from '../../types';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 import { useAuth } from '../../lib/auth';
-import { uploadVoiceMemo, getSignedUrl, deleteVoiceMemo, getAudioDuration } from '../../lib/voiceMemos';
+import { downloadVoiceMemo, uploadVoiceMemo, getSignedUrl, deleteVoiceMemo, getAudioDuration } from '../../lib/voiceMemos';
 import { ConfirmDialog } from '../ConfirmDialog';
 
 interface Props {
@@ -15,6 +15,39 @@ function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function MemoDownload({ memo }: { memo: VoiceMemo }) {
+  const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
+
+  async function download() {
+    setStatus('busy');
+    try {
+      await downloadVoiceMemo(memo);
+      setStatus('idle');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <>
+      <button
+        onClick={download}
+        disabled={status === 'busy'}
+        aria-label={`download ${memo.label || 'voice memo'}`}
+        title="download voice memo"
+        className="grid size-7 shrink-0 place-items-center rounded-lg text-accent hover:bg-accent-soft disabled:opacity-50"
+      >
+        {status === 'busy' ? '…' : (
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+        )}
+      </button>
+      {status === 'failed' && <span role="alert" className="order-last w-full text-xs text-danger">couldn’t download. try again.</span>}
+    </>
+  );
 }
 
 export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
@@ -114,7 +147,7 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
       ) : (
         <div className="flex flex-col gap-2">
           {memos.map((memo) => (
-            <div key={memo.id} className="flex items-center gap-1.5 rounded-xl border border-line px-2.5 py-1.5">
+            <div key={memo.id} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line px-2.5 py-1.5">
               <button
                 onClick={() => (playingId === memo.id ? handleStopPlayback() : handlePlay(memo))}
                 className="text-ink-soft hover:text-ink"
@@ -122,13 +155,16 @@ export function VoiceMemoPanel({ songId, memos, onChange }: Props) {
                 {playingId === memo.id ? '■' : '▶'}
               </button>
               <input
-                value={memo.label ?? ''}
-                onChange={(e) => handleRelabel(memo, e.target.value)}
+                defaultValue={memo.label ?? ''}
+                onBlur={e => {
+                  if (e.target.value !== (memo.label ?? '')) handleRelabel(memo, e.target.value);
+                }}
                 placeholder="untitled memo"
                 className="min-w-0 flex-1 rounded-lg bg-transparent text-xs text-ink-soft outline-none placeholder-ink-faint"
               />
               <span className="text-[11px] text-ink-faint">{formatDuration(memo.durationSeconds)}</span>
-              <button onClick={() => setDeletingMemo(memo)} className="text-ink-faint hover:text-danger">
+              <MemoDownload memo={memo} />
+              <button aria-label="delete voice memo" onClick={() => setDeletingMemo(memo)} className="text-ink-faint hover:text-danger">
                 ×
               </button>
             </div>

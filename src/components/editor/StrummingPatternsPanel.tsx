@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { StrummingPattern } from '../../types';
 
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export function StrummingPatternsPanel({ patterns, onChange }: Props) {
+  const patternInput = useRef<HTMLInputElement>(null);
   const [label, setLabel] = useState('');
   const [pattern, setPattern] = useState('');
 
@@ -53,15 +54,22 @@ export function StrummingPatternsPanel({ patterns, onChange }: Props) {
         <input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            if (pattern.trim()) addPattern();
+            else patternInput.current?.focus();
+          }}
           placeholder="label (e.g. verse)"
           className="rounded-xl border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-ink outline-none placeholder-ink-faint"
         />
         <div className="flex items-center gap-1.5">
           <input
+            ref={patternInput}
             value={pattern}
             onChange={(e) => setPattern(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') addPattern();
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) addPattern();
             }}
             placeholder="D D U U D U"
             className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-2.5 py-1.5 font-mono text-xs text-ink outline-none placeholder-ink-faint"

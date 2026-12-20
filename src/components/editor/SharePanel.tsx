@@ -5,59 +5,75 @@ import { shareUrlFor } from '../../lib/sharing';
 
 interface Props {
   song: Song;
-  onChange: (patch: Partial<Song>) => void;
+  onChange: (patch: Partial<Song>) => Promise<void>;
 }
 
 export function SharePanel({ song, onChange }: Props) {
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const isShared = song.visibility === 'unlisted';
 
-  function handleToggle() {
-    if (isShared) {
-      onChange({ visibility: 'private' });
-    } else {
-      onChange({ visibility: 'unlisted', shareToken: song.shareToken ?? uuidv4() });
+  async function updateSharing(patch: Partial<Song>) {
+    setSaving(true);
+    setCopied(false);
+    setError('');
+    try {
+      await onChange(patch);
+    } catch {
+      setError("couldn’t update sharing. try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
-  function handleRegenerate() {
-    onChange({ shareToken: uuidv4() });
-  }
-
-  function handleCopy() {
+  async function handleCopy() {
     if (!song.shareToken) return;
-    navigator.clipboard.writeText(shareUrlFor(song.shareToken));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    setError('');
+    try {
+      await navigator.clipboard.writeText(shareUrlFor(song.shareToken));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError("couldn’t copy the link. check clipboard access.");
+    }
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
-      <span className="mr-0.5 text-ink-faint">sharing</span>
+    <fieldset disabled={saving} className="flex min-w-0 flex-wrap items-center gap-3 text-xs text-ink-soft disabled:opacity-60">
       <button
-        onClick={handleToggle}
-        className={`rounded-full border px-2.5 py-1 ${isShared ? 'border-accent-dim text-accent' : 'border-line hover:text-ink'}`}
+        role="switch"
+        aria-checked={isShared}
+        aria-label="share song"
+        title="Turning sharing off invalidates the current link."
+        onClick={() => updateSharing(isShared
+          ? { visibility: 'private', shareToken: null }
+          : { visibility: 'unlisted', shareToken: uuidv4() }
+        )}
+        className="flex items-center gap-2 rounded-lg"
       >
-        {isShared ? 'unlisted' : 'private'}
+        <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${isShared ? 'bg-accent' : 'bg-line'}`}>
+          <span className={`size-4 rounded-full bg-white shadow-sm transition-transform ${isShared ? 'translate-x-4' : ''}`} />
+        </span>
+        share song
       </button>
       {isShared && song.shareToken && (
         <>
-          <button onClick={handleCopy} className="rounded-full border border-line px-2.5 py-1 hover:text-ink">
+          <button onClick={handleCopy} className="rounded-lg py-1 text-accent hover:underline">
             {copied ? 'copied!' : 'copy link'}
-          </button>
-          <button onClick={handleRegenerate} className="rounded-full border border-line px-2.5 py-1 hover:text-ink">
-            regenerate link
           </button>
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
+              className="accent-accent"
               checked={song.shareIncludesAnnotations}
-              onChange={(e) => onChange({ shareIncludesAnnotations: e.target.checked })}
+              onChange={e => updateSharing({ shareIncludesAnnotations: e.target.checked })}
             />
             include comments
           </label>
         </>
       )}
-    </div>
+      {error && <span role="alert" className="text-danger">{error}</span>}
+    </fieldset>
   );
 }

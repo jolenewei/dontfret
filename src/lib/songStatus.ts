@@ -5,6 +5,5 @@ import type { SongStatus } from '../types';
 export const STATUS_LABELS: Record<SongStatus, string> = {
   wishlist: 'want to learn',
   learning: 'learning',
-  rusty: 'rusty',
   solid: 'solid',
 };

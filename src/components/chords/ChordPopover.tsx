@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ChordVoicing, Tuning } from '../../types';
 import { ChordDiagram } from './ChordDiagram';
 import { FretGridEditor } from './FretGridEditor';
 import { playChordVoicing } from '../../lib/chordEngine/playback';
 import { nameChordFromFrets } from '../../lib/chordEngine/autoNamer';
+
+import { ChordPicker } from './ChordPicker';
+import { builtInShapes, shapeBase } from '../../lib/chordEngine/library';
 
 interface Props {
   anchorRect: DOMRect;
@@ -14,162 +17,157 @@ interface Props {
   onRename: (name: string) => void;
   onDelete: () => void;
   onClose: () => void;
-  onSaveVoicing: (name: string, frets: number[], scope: 'song' | 'global') => void;
+  onSaveVoicing: (name: string, frets: number[], custom: boolean) => void | Promise<void>;
+  songChords?: string[];
+  library?: ChordVoicing[];
 }
 
-// One surface for everything a chord anchor needs: click a pill to open
-// it, type a known name, or tap out an unfamiliar fingering and let the
-// auto-namer figure out what it's called (spec §6, §8).
-export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, onRename, onDelete, onClose, onSaveVoicing }: Props) {
-  const [draftName, setDraftName] = useState(name);
-  const [drawing, setDrawing] = useState(false);
-  const [draftFrets, setDraftFrets] = useState<number[]>(voicing.frets);
-  const panelRef = useRef<HTMLDivElement>(null);
+export function ChordPopover({ anchorRect, name, voicing, tuning, readOnly, songChords = [], library = [], onRename, onDelete, onClose, onSaveVoicing }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const swipe = useRef<number | null>(null);
+  const [mode, setMode] = useState<'pick' | 'view' | 'draw'>(name ? 'view' : 'pick');
+  const [manual, setManual] = useState<string | null>(null);
+  const [draft, setDraft] = useState(voicing.frets);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [variants] = useState(() => {
+    const shapes = [
+      ...builtInShapes(name),
+      ...library.filter(v => v.name === name).map(v => v.frets),
+      voicing.frets,
+    ].filter(shape => shape.some(f => f >= 0));
+    return [...new Map(shapes.map(shape => [shape.join(), shape])).values()];
+  });
+  const [index, setIndex] = useState(() => Math.max(0, variants.findIndex(v => v.join() === voicing.frets.join())));
+  const frets = mode === 'draw' ? draft : variants[index] ?? voicing.frets;
+  const preview = { ...voicing, frets, baseFret: shapeBase(frets) };
+  const suggestion = mode === 'draw' ? nameChordFromFrets(draft, tuning)?.name : null;
+  const draftName = manual ?? suggestion ?? name;
+  const playable = frets.some(f => f >= 0);
 
-  useEffect(() => {
-    setDraftName(name);
-    setDraftFrets(voicing.frets);
-  }, [name, voicing]);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
 
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) onClose();
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const position = () => {
+      if (window.innerWidth < 640) {
+        el.style.left = '';
+        el.style.top = '';
+        return;
+      }
+      el.style.left = Math.max(12, Math.min(anchorRect.left - 90, window.innerWidth - el.offsetWidth - 12)) + 'px';
+      el.style.top = Math.max(12, Math.min(anchorRect.bottom + 8, window.innerHeight - el.offsetHeight - 12)) + 'px';
     };
-  }, [onClose]);
+    const observer = new ResizeObserver(position);
+    observer.observe(el);
+    position();
+    window.addEventListener('resize', position);
+    return () => { observer.disconnect(); window.removeEventListener('resize', position); };
+  }, [anchorRect]);
 
-  const suggested = useMemo(() => (drawing ? nameChordFromFrets(draftFrets, tuning) : null), [drawing, draftFrets, tuning]);
-
-  useEffect(() => {
-    if (drawing && suggested) setDraftName(suggested.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggested]);
-
-  function commitRename() {
-    const trimmed = draftName.trim();
-    if (trimmed && trimmed !== name) onRename(trimmed);
+  function choose(next: string) {
+    if (next !== name) onRename(next);
+    onClose();
   }
 
-  function startDrawing() {
-    setDraftFrets(voicing.frets.some((f) => f !== -1) ? voicing.frets : [-1, -1, -1, -1, -1, -1]);
-    setDrawing(true);
+  async function save(custom: boolean, next = index) {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (custom) {
+        await onSaveVoicing(draftName.trim(), draft, true);
+        choose(draftName.trim());
+      } else {
+        await onSaveVoicing(name, variants[next], false);
+        setIndex(next);
+      }
+    } catch {
+      setError('Couldn’t save this shape. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function applyDrawnName() {
-    if (draftName.trim()) onRename(draftName.trim());
-    setDrawing(false);
+  function cycle(step: number) {
+    const next = (index + step + variants.length) % variants.length;
+    if (readOnly) setIndex(next);
+    else void save(false, next);
   }
 
-  const previewVoicing: ChordVoicing = drawing
-    ? { id: 'draft', name: draftName, frets: draftFrets, baseFret: 1, source: 'custom' }
-    : voicing;
-
-  const isMobile = window.innerWidth < 640;
-  const style: React.CSSProperties = isMobile
-    ? { position: 'fixed', left: 0, right: 0, bottom: 0 }
-    : {
-        position: 'fixed',
-        top: Math.min(anchorRect.bottom + 8, window.innerHeight - 380),
-        left: Math.min(Math.max(anchorRect.left - 70, 8), window.innerWidth - 260),
-      };
+  const play = <button aria-label="play chord" disabled={!playable} className="rounded-lg px-3 py-2 text-sm text-accent hover:bg-accent-soft disabled:opacity-40"
+    onClick={() => playChordVoicing(preview, tuning).catch(() => setError('Couldn’t play this chord.'))}>▷ play chord</button>;
 
   return (
-    <>
-      <div className="fixed inset-0 z-40" />
-      <div
-        ref={panelRef}
-        style={style}
-        className={`z-50 flex flex-col items-center gap-3 border border-line bg-panel p-4 shadow-xl ${
-          isMobile ? 'rounded-t-2xl' : 'w-64 rounded-2xl'
-        }`}
-      >
-        {readOnly ? (
-          <p className="text-sm font-semibold text-ink">{name}</p>
-        ) : drawing ? (
-          <input
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            className="w-28 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none ring-1 ring-accent-dim"
-          />
-        ) : (
-          <input
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                commitRename();
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            className="w-24 rounded-lg bg-panel-2 px-2 py-1 text-center text-sm font-semibold text-ink outline-none"
-          />
+    <dialog ref={dialog} aria-label="chord editor"
+      onCancel={e => { e.preventDefault(); if (!saving) onClose(); }}
+      onClick={e => {
+        if (e.target !== e.currentTarget || saving) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) onClose();
+      }}
+      className="fixed inset-auto bottom-0 left-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-line-soft bg-white p-5 text-ink shadow-xl backdrop:bg-black/10 sm:bottom-auto sm:w-88 sm:rounded-2xl">
+      <fieldset disabled={saving} className="min-w-0">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="min-w-0 truncate font-display text-3xl">{mode === 'pick' ? name ? 'change chord' : 'add chord' : mode === 'draw' ? 'draw a chord' : name}</h2>
+          <button aria-label="close" className="size-8 rounded-full text-xl text-ink-soft hover:bg-panel-2" onClick={onClose}>×</button>
+        </div>
+        {mode === 'pick' && (
+          <ChordPicker songChords={songChords} saved={library.map(v => v.name)} onChoose={choose}
+            onDraw={typed => { setManual(typed || null); setDraft(Array(6).fill(-1)); setMode('draw'); }} />
         )}
-
-        {drawing ? (
+        {mode === 'view' && (
+          <div className="text-center">
+            {playable ? (
+              <div className="flex touch-pan-y items-center justify-center gap-3"
+                onTouchStart={e => { swipe.current = e.touches[0].clientX; }}
+                onTouchEnd={e => {
+                  if (swipe.current === null || variants.length < 2) return;
+                  const dx = e.changedTouches[0].clientX - swipe.current;
+                  if (Math.abs(dx) > 40) cycle(dx < 0 ? 1 : -1);
+                  swipe.current = null;
+                }}>
+                {variants.length > 1 && <button aria-label="previous shape" className="size-10 text-3xl text-accent" onClick={() => cycle(-1)}>‹</button>}
+                <ChordDiagram voicing={preview} size={136} />
+                {variants.length > 1 && <button aria-label="next shape" className="size-10 text-3xl text-accent" onClick={() => cycle(1)}>›</button>}
+              </div>
+            ) : <p className="text-sm text-ink-soft">no shape saved yet</p>}
+            {variants.length > 1 && <p aria-live="polite" className="my-2 text-xs text-ink-soft">
+              {index + 1} of {variants.length}{!readOnly && (saving ? ' · saving…' : ' · applies throughout this song')}
+            </p>}
+            {playable && play}
+            {!readOnly && <div className="mt-3 flex justify-between text-sm">
+              <button onClick={() => setMode('pick')}>change chord</button>
+              <button onClick={() => { setDraft(frets); setManual(name); setMode('draw'); }}>{playable ? 'edit shape' : 'draw shape'}</button>
+              <button className="text-ink-faint hover:text-danger" onClick={onDelete}>remove</button>
+            </div>}
+          </div>
+        )}
+        {mode === 'draw' && (
           <>
-            <FretGridEditor tuning={tuning} frets={draftFrets} onChange={setDraftFrets} />
-            <ChordDiagram voicing={previewVoicing} size={100} />
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-              <button onClick={() => setDrawing(false)} className="rounded-full border border-line px-2.5 py-1 text-ink-faint hover:text-ink">
-                cancel
-              </button>
-              <button onClick={applyDrawnName} className="pen-action px-2.5 py-1 font-medium">
-                use this shape
-              </button>
-              <button
-                onClick={() => {
-                  onSaveVoicing(draftName.trim(), draftFrets, 'song');
-                  applyDrawnName();
-                }}
-                className="rounded-full border border-line px-2.5 py-1 text-ink-soft hover:text-ink"
-              >
-                save to song
-              </button>
-              <button
-                onClick={() => {
-                  onSaveVoicing(draftName.trim(), draftFrets, 'global');
-                  applyDrawnName();
-                }}
-                className="rounded-full border border-line px-2.5 py-1 text-ink-soft hover:text-ink"
-              >
-                save to my library
-              </button>
+            <input aria-label="chord name" placeholder="chord name" className="w-full rounded-xl bg-panel-2 p-2 text-center text-lg text-accent"
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                if (draftName.trim() && playable) void save(true);
+              }}
+              value={draftName} onChange={e => setManual(e.target.value)} />
+            {suggestion && manual !== null && suggestion !== manual &&
+              <button className="w-full py-1 text-xs text-accent" onClick={() => setManual(null)}>use suggested name · {suggestion}</button>}
+            <FretGridEditor frets={draft} tuning={tuning} onChange={setDraft} />
+            <div className="mt-3 flex items-center justify-between text-sm">
+              <button onClick={() => setMode(name ? 'view' : 'pick')}>back</button>
+              {play}
+              <button className="pen-action px-3 py-2 disabled:opacity-40" disabled={!draftName.trim() || !playable} onClick={() => save(true)}>save chord</button>
             </div>
           </>
-        ) : (
-          <>
-            <ChordDiagram voicing={previewVoicing} size={110} />
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => playChordVoicing(voicing, tuning)}
-                className="rounded-full border border-line px-3 py-1 text-xs text-ink-soft hover:text-ink"
-              >
-                ▶ play
-              </button>
-              {!readOnly && (
-                <button onClick={startDrawing} className="rounded-full border border-line px-3 py-1 text-xs text-ink-soft hover:text-ink">
-                  draw shape
-                </button>
-              )}
-              {!readOnly && (
-                <button onClick={onDelete} className="rounded-full border border-line px-3 py-1 text-xs text-ink-faint hover:text-danger">
-                  remove
-                </button>
-              )}
-            </div>
-            {readOnly && <p className="text-[11px] text-ink-faint">reset transpose to rename</p>}
-          </>
         )}
-      </div>
-    </>
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      </fieldset>
+    </dialog>
   );
 }

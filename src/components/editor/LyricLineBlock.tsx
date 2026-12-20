@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import type { AnchoredChord, LyricBlock } from '../../types';
 import { transposeChordName } from '../../lib/chordEngine/chordName';
 
@@ -7,6 +6,7 @@ interface Props {
   block: LyricBlock;
   onChange: (block: LyricBlock) => void;
   onDelete: () => void;
+  onAddChord: (index: number, rect: DOMRect) => void;
   onChordClick: (chord: AnchoredChord, rect: DOMRect) => void;
   transposeOffset?: number;
   autoFocus?: boolean;
@@ -15,21 +15,19 @@ interface Props {
 // Renders one lyric line with chords anchored above specific characters.
 // Chords drag freely but always snap to a character index on release —
 // they are never stored as free pixel positions (spec §3, §4).
-export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transposeOffset = 0, autoFocus }: Props) {
+export function LyricLineBlock({ block, onChange, onDelete, onChordClick, onAddChord, transposeOffset = 0, autoFocus }: Props) {
   const lineRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [charWidth, setCharWidth] = useState(8);
 
   const lastCommittedRef = useRef(block.text);
   const [localText, setLocalText] = useState(block.text);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const dragged = useRef(false);
   const [dragChordId, setDragChordId] = useState<string | null>(null);
   const [dragCharIndex, setDragCharIndex] = useState(0);
-  const [pendingOpenId, setPendingOpenId] = useState<string | null>(null);
-
   useLayoutEffect(() => {
     if (measureRef.current) {
       setCharWidth(measureRef.current.getBoundingClientRect().width || 8);
@@ -47,18 +45,9 @@ export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transp
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
 
-  useEffect(() => {
-    if (!pendingOpenId) return;
-    const el = pillRefs.current[pendingOpenId];
-    const chord = block.chords.find((c) => c.id === pendingOpenId);
-    if (el && chord) {
-      onChordClick(chord, el.getBoundingClientRect());
-      setPendingOpenId(null);
-    }
-  }, [pendingOpenId, block.chords, onChordClick]);
-
   function commitTextNow(next: string) {
     clearTimeout(debounceRef.current);
+    if (lastCommittedRef.current === next) return;
     lastCommittedRef.current = next;
     onChange({ ...block, text: next });
   }
@@ -77,39 +66,38 @@ export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transp
   }
 
   function handlePillPointerDown(chord: AnchoredChord, e: React.PointerEvent) {
-    e.preventDefault();
+    if (!e.isPrimary || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     e.stopPropagation();
-    let moved = false;
+    dragged.current = false;
+    const startX = e.clientX;
     setDragChordId(chord.id);
     setDragCharIndex(chord.charIndex);
 
     function handleMove(ev: PointerEvent) {
-      moved = true;
+      if (!dragged.current && Math.abs(ev.clientX - startX) < 4) return;
+      dragged.current = true;
       setDragCharIndex(charIndexFromClientX(ev.clientX));
     }
-    function handleUp(ev: PointerEvent) {
+    function stopDragging() {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', stopDragging);
       setDragChordId(null);
-      if (moved) {
+    }
+    function handleUp(ev: PointerEvent) {
+      stopDragging();
+      if (dragged.current) {
         const idx = charIndexFromClientX(ev.clientX);
         onChange({
           ...block,
           chords: block.chords.map((c) => (c.id === chord.id ? { ...c, charIndex: idx } : c)),
         });
-      } else {
-        const rect = (ev.target as HTMLElement).getBoundingClientRect();
-        onChordClick(chord, rect);
       }
     }
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-  }
-
-  function handleAddChord() {
-    const chord: AnchoredChord = { id: uuidv4(), name: 'C', charIndex: 0 };
-    onChange({ ...block, chords: [...block.chords, chord] });
-    setPendingOpenId(chord.id);
+    window.addEventListener('pointercancel', stopDragging);
   }
 
   return (
@@ -123,6 +111,24 @@ export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transp
       </span>
 
       <div ref={lineRef} className="relative h-6">
+        {!transposeOffset && (
+          <button
+            aria-label="add chord above lyric"
+            title="click above a word to add a chord"
+            className="absolute inset-0 rounded-md text-right text-xs text-ink-faint hover:bg-accent/5 hover:text-accent"
+            onClick={e => {
+              const index = !e.detail ? inputRef.current?.selectionStart ?? 0
+                : e.target !== e.currentTarget ? 0 : charIndexFromClientX(e.clientX);
+              const existing = block.chords.find(c => c.charIndex === index);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const anchor = new DOMRect(rect.left + index * charWidth, rect.top, 1, rect.height);
+              if (existing) onChordClick(existing, anchor);
+              else onAddChord(index, anchor);
+            }}
+          >
+            {block.chords.length === 0 && <span>+ chord</span>}
+          </button>
+        )}
         {block.chords.map((chord) => {
           const isDragging = dragChordId === chord.id;
           const displayIndex = isDragging ? dragCharIndex : Math.min(chord.charIndex, localText.length);
@@ -130,23 +136,15 @@ export function LyricLineBlock({ block, onChange, onDelete, onChordClick, transp
           return (
             <div key={chord.id} style={{ left: displayIndex * charWidth }} className="absolute top-0">
               <button
-                ref={(el) => {
-                  pillRefs.current[chord.id] = el;
-                }}
+                onClick={e => { if (!dragged.current || e.detail === 0) onChordClick(chord, e.currentTarget.getBoundingClientRect()); }}
                 onPointerDown={(e) => handlePillPointerDown(chord, e)}
-                className={`cursor-grab rounded px-1 font-mono text-xs font-semibold text-accent hover:bg-panel-2 active:cursor-grabbing ${isDragging ? 'bg-panel-2' : ''}`}
+                className={`touch-none cursor-grab rounded px-1 font-mono text-xs font-semibold text-accent hover:bg-panel-2 active:cursor-grabbing ${isDragging ? 'bg-panel-2' : ''}`}
               >
                 {displayName}
               </button>
             </div>
           );
         })}
-        <button
-          onClick={handleAddChord}
-          className="absolute right-0 top-0 hidden text-[11px] text-ink-faint hover:text-accent group-hover:block"
-        >
-          + chord
-        </button>
       </div>
 
       <div className="flex items-center gap-2">

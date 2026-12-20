@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom';
+import { shapeBase } from '../lib/chordEngine/library';
 import { RecordDisc } from '../components/RecordDisc';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -30,9 +32,9 @@ import { downloadTextFile, slugify } from '../lib/download';
 import type { Annotation, Block, ChordBarsBlock, LyricBlock, PickingPatternBlock, SectionLabelBlock, TabBlock } from '../types';
 import type { ChordTarget } from '../types/chordTarget';
 
-type SaveStatus = 'idle' | 'saving' | 'saved';
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
-type OpenPopover = ChordTarget & { rect: DOMRect };
+type OpenPopover = ChordTarget & { rect: DOMRect; insertAt?: number };
 
 interface EditorDoc {
   blocks: Block[];
@@ -70,7 +72,13 @@ export function SongEditorPage() {
   const blocks = docHistory.value.blocks;
   const annotations = docHistory.value.annotations;
   const containerRef = useRef<HTMLDivElement>(null);
-  const justLoadedRef = useRef(true);
+  const [saveRequest, setSaveRequest] = useState(0);
+  const requestSave = () => setSaveRequest(n => n + 1);
+  const lastRequest = useRef(0);
+  const saveQueue = useRef(Promise.resolve());
+  const saved = useRef<{ doc: EditorDoc; title: string; artist: string; notes: string } | null>(null);
+  const [notesDraft, setNotesDraft] = useState(song?.notes ?? '');
+  const [recentChords, setRecentChords] = useState<string[]>([]);
   const [newestBlockId, setNewestBlockId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [transposeOffset, setTransposeOffset] = useState(0);
@@ -100,44 +108,55 @@ export function SongEditorPage() {
   // Load (or reload) the working copy whenever we land on a different song.
   useEffect(() => {
     if (song) {
-      docHistory.reset({ blocks: song.blocks, annotations: song.annotations });
+      const doc = { blocks: song.blocks, annotations: song.annotations };
+      docHistory.reset(doc);
       setTitleDraft(song.title);
       setArtistDraft(song.artist ?? '');
-      justLoadedRef.current = true;
+      setNotesDraft(song.notes);
+      saved.current = { doc, title: song.title, artist: song.artist ?? '', notes: song.notes };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [song?.id]);
 
-  // Debounced autosave — skips the run right after a reset/load.
+  // A blur can commit the final lyric in the same render as Enter. Flush
+  // after that render and serialize writes so an older edit cannot win.
   useEffect(() => {
-    if (justLoadedRef.current) {
-      justLoadedRef.current = false;
-      return;
+    if (!id || !saved.current) return;
+    const immediate = saveRequest !== lastRequest.current;
+    lastRequest.current = saveRequest;
+    const snapshot = { doc: docHistory.value, title: titleDraft, artist: artistDraft, notes: notesDraft };
+    let current = true;
+    function persist() {
+      saveQueue.current = saveQueue.current.then(async () => {
+        const previous = saved.current;
+        if (!previous || !id) return;
+        const patch = {
+          ...(previous.doc !== snapshot.doc ? snapshot.doc : {}),
+          ...(previous.title !== snapshot.title ? { title: snapshot.title } : {}),
+          ...(previous.artist !== snapshot.artist ? { artist: snapshot.artist || null } : {}),
+          ...(previous.notes !== snapshot.notes ? { notes: snapshot.notes } : {}),
+        };
+        if (Object.keys(patch).length) await editSong(id, patch);
+        saved.current = snapshot;
+        if (current) setSaveStatus('saved');
+      }).catch(() => { if (current) setSaveStatus('failed'); });
     }
-    if (!song) return;
     setSaveStatus('saving');
-    const timeout = setTimeout(async () => {
-      await editSong(song.id, { blocks: docHistory.value.blocks, annotations: docHistory.value.annotations });
-      setSaveStatus('saved');
-    }, 800);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docHistory.value]);
+    const timer = immediate ? undefined : setTimeout(persist, 600);
+    if (immediate) persist();
+    return () => { current = false; clearTimeout(timer); };
+  }, [id, docHistory.value, titleDraft, artistDraft, notesDraft, saveRequest, editSong]);
 
-  // Title/artist are plain text inputs bound straight to the store, but
-  // firing a network request on every keystroke risks out-of-order
-  // responses overwriting newer keystrokes with stale text — typing fast
-  // could drop characters. Keeping a local draft (instant, no network)
-  // and only persisting after a pause avoids the race entirely.
-  useEffect(() => {
-    if (!song) return;
-    if (titleDraft === song.title && artistDraft === (song.artist ?? '')) return;
-    const timeout = setTimeout(() => {
-      editSong(song.id, { title: titleDraft, artist: artistDraft || null });
-    }, 500);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [titleDraft, artistDraft]);
+  function commitOnEnter(e: React.KeyboardEvent) {
+    if (e.defaultPrevented || e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    const field = e.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+    if (field instanceof HTMLTextAreaElement && e.shiftKey) return;
+    if (field instanceof HTMLInputElement && !['text', 'number', 'search'].includes(field.type)) return;
+    e.preventDefault();
+    field.blur();
+    if (containerRef.current?.contains(field)) requestSave();
+  }
 
   // Cmd/Ctrl+Z / Shift+Z for undo/redo, but let native input undo win
   // while focus is inside a text field.
@@ -191,6 +210,7 @@ export function SongEditorPage() {
 
   function updateAnnotations(updated: Annotation[]) {
     docHistory.set({ ...docHistory.value, annotations: updated });
+    requestSave();
   }
 
   function addBlock(type: Block['type']) {
@@ -217,15 +237,19 @@ export function SongEditorPage() {
     setNewestBlockId(block.id);
   }
 
-  async function handleSaveVoicing(name: string, frets: number[], scope: 'song' | 'global') {
+  async function handleSaveVoicing(name: string, frets: number[], custom: boolean) {
     if (!song || !name) return;
-    if (scope === 'global') {
-      await addVoicing({ name, frets, baseFret: 1 });
-    } else {
-      await editSong(song.id, {
-        customVoicings: [...song.customVoicings, { id: uuidv4(), name, frets, baseFret: 1, source: 'custom' }],
-      });
+    const baseFret = shapeBase(frets);
+    const shape = { name, frets, baseFret };
+    if (custom && !useCustomVoicingStore.getState().voicings.some(v => v.name === name && v.frets.join() === frets.join())) {
+      await addVoicing(shape);
     }
+    await editSong(song.id, {
+      customVoicings: [
+        ...song.customVoicings.filter(v => v.name !== name),
+        { ...shape, id: uuidv4(), source: 'custom' },
+      ],
+    });
   }
 
   // Chords live in different shapes depending on block type (an id'd
@@ -238,6 +262,14 @@ export function SongEditorPage() {
     if (!block) return null;
 
     if (openPopover.kind === 'lyric' && block.type === 'lyric') {
+      const { insertAt, chordId } = openPopover;
+      if (insertAt !== undefined) {
+        return {
+          name: '',
+          rename: name => updateBlock({ ...block, chords: [...block.chords, { id: chordId, name, charIndex: insertAt }] }),
+          remove: () => {},
+        };
+      }
       const chord = block.chords.find((c) => c.id === openPopover.chordId);
       if (!chord) return null;
       return {
@@ -249,6 +281,13 @@ export function SongEditorPage() {
 
     if (openPopover.kind === 'bar' && block.type === 'chordBars') {
       const bar = block.bars[openPopover.barIndex];
+      if (bar && openPopover.chordIndex === bar.chords.length) {
+        return {
+          name: '',
+          rename: name => updateBlock({ ...block, bars: block.bars.map(b => b === bar ? { chords: [...b.chords, name] } : b) }),
+          remove: () => {},
+        };
+      }
       const name = bar?.chords[openPopover.chordIndex];
       if (name === undefined) return null;
       return {
@@ -268,9 +307,9 @@ export function SongEditorPage() {
       };
     }
 
-    if (openPopover.kind === 'picking' && block.type === 'picking' && block.overChord) {
+    if (openPopover.kind === 'picking' && block.type === 'picking') {
       return {
-        name: block.overChord,
+        name: block.overChord ?? '',
         rename: (name) => updateBlock({ ...block, overChord: name }),
         remove: () => updateBlock({ ...block, overChord: null }),
       };
@@ -282,18 +321,27 @@ export function SongEditorPage() {
   const openChordInfo = resolveOpenChord();
   const openDisplayName = openChordInfo ? (transposeOffset ? transposeChordName(openChordInfo.name, transposeOffset) : openChordInfo.name) : '';
 
+  function switchMode(next: 'edit' | 'play') {
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setMode(next);
+      return;
+    }
+    document.startViewTransition(() => flushSync(() => setMode(next)));
+  }
+
   if (mode === 'play') {
     return (
       <>
         <PlaySongView
-          song={song}
+          song={{ ...song, title: titleDraft, artist: artistDraft, notes: notesDraft }}
+          ownerVoicings={ownerVoicings}
           blocks={blocks}
           annotations={annotations}
           patterns={patterns}
           transposeOffset={transposeOffset}
           onTransposeChange={setTransposeOffset}
           onChordClick={(target, rect) => setOpenPopover({ ...target, rect })}
-          onExitPlay={() => setMode('edit')}
+          onExitPlay={() => switchMode('edit')}
         />
         {openPopover && openChordInfo && (
           <ChordPopover
@@ -313,15 +361,15 @@ export function SongEditorPage() {
   }
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
+    <div className="min-h-screen bg-bg text-ink" onKeyDown={commitOnEnter}>
+      <header className="sm:sticky sm:top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
         <button onClick={() => navigate('/home', { viewTransition: true })} className="font-display text-2xl font-bold text-ink">
           ← your songs
         </button>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <button
-            onClick={() => setMode('play')}
+            onClick={() => switchMode('play')}
             className="pen-action px-4 py-1.5 text-xs font-semibold hover:opacity-90"
           >
             ▶ play
@@ -372,6 +420,7 @@ export function SongEditorPage() {
 
           <div className="hidden h-5 w-px bg-line lg:block" />
 
+          {saveStatus === 'failed' && <button className="text-xs text-danger" onClick={requestSave}>save failed · retry</button>}
           <span className="hidden w-14 text-xs text-ink-faint lg:inline">
             {saveStatus === 'saving' ? 'saving…' : saveStatus === 'saved' ? 'saved' : ''}
           </span>
@@ -415,12 +464,14 @@ export function SongEditorPage() {
               <div className="min-w-0 flex-1">
                 <input
                   value={titleDraft}
+                  onBlur={requestSave}
                   onChange={(e) => setTitleDraft(e.target.value)}
                   placeholder="song title"
                   className="font-display mb-1 w-full rounded-xl px-2 border-none bg-transparent text-4xl sm:text-5xl font-bold text-ink outline-none placeholder-ink-faint"
                 />
                 <input
                   value={artistDraft}
+                  onBlur={requestSave}
                   onChange={(e) => setArtistDraft(e.target.value)}
                   placeholder="artist"
                   className="w-full rounded-xl px-2 border-none bg-transparent text-sm text-ink-soft outline-none placeholder-ink-faint"
@@ -460,7 +511,7 @@ export function SongEditorPage() {
               />
             </div>
 
-            <div ref={containerRef} className={`relative ${blocks.length || annotations.length || addingComment ? 'min-h-60' : ''}`}>
+            <div ref={containerRef} className={`relative ${annotations.length || addingComment ? 'min-h-[45dvh] pb-24' : blocks.length ? 'min-h-60' : ''}`}>
               {blocks.map((block) => (
                 <div key={block.id} data-block-id={block.id}>
                   {block.type === 'lyric' && (
@@ -468,6 +519,7 @@ export function SongEditorPage() {
                       block={block}
                       onChange={updateBlock}
                       onDelete={() => deleteBlock(block.id)}
+                      onAddChord={(insertAt, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: uuidv4(), insertAt, rect })}
                       onChordClick={(chord, rect) => setOpenPopover({ kind: 'lyric', blockId: block.id, chordId: chord.id, rect })}
                       transposeOffset={transposeOffset}
                       autoFocus={block.id === newestBlockId}
@@ -541,7 +593,7 @@ export function SongEditorPage() {
                     addingComment ? 'border-accent bg-panel-2 text-ink' : 'border-line text-ink-soft hover:border-accent-dim hover:text-ink'
                   }`}
                 >
-                  {addingComment ? 'click anywhere to place…' : '+ add comment'}
+                  {addingComment ? 'tap the song to place · cancel' : '+ add comment'}
                 </button>
               </div>
 
@@ -550,8 +602,9 @@ export function SongEditorPage() {
               <div className="rounded-2xl border border-line bg-panel p-4">
                 <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">notes</div>
                 <textarea
-                  value={song.notes}
-                  onChange={(e) => editSong(song.id, { notes: e.target.value })}
+                  value={notesDraft}
+                  onBlur={requestSave}
+                  onChange={e => setNotesDraft(e.target.value)}
                   placeholder="anything you want to remember about this song…"
                   className="h-28 w-full resize-none rounded-xl border border-line bg-panel-2 p-2.5 text-xs text-ink outline-none placeholder-ink-faint"
                 />
@@ -568,12 +621,17 @@ export function SongEditorPage() {
           voicing={resolveVoicing(openDisplayName, { song, ownerVoicings })}
           tuning={song.tuning}
           readOnly={transposeOffset !== 0}
-          onRename={(name) => openChordInfo.rename(name)}
+          onRename={name => {
+            setRecentChords(previous => [name, ...previous.filter(n => n !== name)].slice(0, 7));
+            openChordInfo.rename(name);
+          }}
           onDelete={() => {
             openChordInfo.remove();
             setOpenPopover(null);
           }}
           onClose={() => setOpenPopover(null)}
+          songChords={[...new Set([...recentChords.filter(n => chordNames.includes(n)), ...chordNames])]}
+          library={ownerVoicings}
           onSaveVoicing={handleSaveVoicing}
         />
       )}

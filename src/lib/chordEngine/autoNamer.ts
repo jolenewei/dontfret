@@ -73,10 +73,7 @@ export function nameChordFromFrets(frets: number[], tuning: Tuning): NamedChord 
     }
   }
 
-  // Fallback: no exact formula match (e.g. a partial/ambiguous shape) —
-  // name it as a major triad on the bass note so the user always has
-  // something to accept or override.
-  return { name: formatName(bass, ''), root: bass, bass, quality: '' };
+  return null;
 }
 
 function formatName(root: number, suffix: string): string {

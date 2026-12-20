@@ -68,20 +68,13 @@ export function PickingPatternBlockEditor({
         </select>
 
         <span className="text-ink-faint">over</span>
-        <input
-          value={block.overChord ?? ''}
-          onChange={(e) => onChange({ ...block, overChord: e.target.value || null })}
-          placeholder="chord (optional)"
-          className="w-24 rounded-lg border border-line bg-panel-2 px-2 py-1 font-mono text-ink-soft outline-none"
-        />
-        {block.overChord && (
-          <button
-            onClick={(e) => onChordClick(e.currentTarget.getBoundingClientRect())}
-            className="rounded px-1 font-mono font-semibold text-accent hover:bg-panel-2"
-          >
-            {displayChord}
-          </button>
-        )}
+        <button
+          disabled={!block.overChord && !!transposeOffset}
+          onClick={e => onChordClick(e.currentTarget.getBoundingClientRect())}
+          className="rounded px-1 font-mono font-semibold text-accent hover:bg-panel-2"
+        >
+          {displayChord || '+ chord'}
+        </button>
       </div>
 
       {creating ? (
@@ -89,6 +82,12 @@ export function PickingPatternBlockEditor({
           <input
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSaveNewPattern();
+              }
+            }}
             placeholder="pattern name (e.g. travis 4/4)"
             className="w-48 rounded-lg border border-line bg-panel-2 px-2 py-1 text-xs text-ink outline-none"
           />

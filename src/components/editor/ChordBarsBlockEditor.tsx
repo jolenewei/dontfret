@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import type { ChordBarsBlock } from '../../types';
 import { transposeChordName } from '../../lib/chordEngine/chordName';
 
@@ -14,32 +13,12 @@ interface Props {
 // same semantic chord objects as lyric anchors, just addressed by
 // (barIndex, chordIndex) instead of an id (spec §4).
 export function ChordBarsBlockEditor({ block, transposeOffset, onChange, onDelete, onChordClick }: Props) {
-  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [pending, setPending] = useState<{ bar: number; chord: number } | null>(null);
-
-  useEffect(() => {
-    if (!pending) return;
-    const key = `${pending.bar}-${pending.chord}`;
-    const el = chipRefs.current[key];
-    if (el) {
-      onChordClick(pending.bar, pending.chord, el.getBoundingClientRect());
-      setPending(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, block.bars]);
-
   function addBar() {
     onChange({ ...block, bars: [...block.bars, { chords: [] }] });
   }
 
   function removeBar(barIndex: number) {
     onChange({ ...block, bars: block.bars.filter((_, i) => i !== barIndex) });
-  }
-
-  function addChord(barIndex: number) {
-    const bars = block.bars.map((bar, i) => (i === barIndex ? { chords: [...bar.chords, 'C'] } : bar));
-    onChange({ ...block, bars });
-    setPending({ bar: barIndex, chord: bars[barIndex].chords.length - 1 });
   }
 
   return (
@@ -51,9 +30,6 @@ export function ChordBarsBlockEditor({ block, transposeOffset, onChange, onDelet
             return (
               <button
                 key={chordIndex}
-                ref={(el) => {
-                  chipRefs.current[`${barIndex}-${chordIndex}`] = el;
-                }}
                 onClick={(e) => onChordClick(barIndex, chordIndex, e.currentTarget.getBoundingClientRect())}
                 className="rounded px-1 font-mono text-xs font-semibold text-accent hover:bg-panel-2"
               >
@@ -61,7 +37,7 @@ export function ChordBarsBlockEditor({ block, transposeOffset, onChange, onDelet
               </button>
             );
           })}
-          <button onClick={() => addChord(barIndex)} className="text-[11px] text-ink-faint hover:text-accent">
+          <button aria-label="add chord to bar" disabled={!!transposeOffset} onClick={e => onChordClick(barIndex, bar.chords.length, e.currentTarget.getBoundingClientRect())} className="text-[11px] text-ink-faint hover:text-accent">
             +
           </button>
           <button

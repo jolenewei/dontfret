@@ -13,7 +13,7 @@ interface SongRow {
   key: string | null;
   bpm: number | null;
   duration_seconds: number | null;
-  status: Song['status'];
+  status: Song['status'] | 'rusty';
   last_practiced_at: string | null;
   notes: string;
   blocks: Song['blocks'];
@@ -41,7 +41,7 @@ function rowToSong(row: SongRow): Song {
     key: row.key,
     bpm: row.bpm,
     durationSeconds: row.duration_seconds,
-    status: row.status,
+    status: row.status === 'rusty' ? 'learning' : row.status,
     lastPracticedAt: row.last_practiced_at,
     notes: row.notes,
     blocks: row.blocks ?? [],

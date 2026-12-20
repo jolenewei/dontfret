@@ -8,7 +8,7 @@ export interface User {
   createdAt: string;
 }
 
-export type SongStatus = 'wishlist' | 'learning' | 'rusty' | 'solid';
+export type SongStatus = 'wishlist' | 'learning' | 'solid';
 
 export interface Song {
   id: string;
@@ -124,6 +124,7 @@ export interface Annotation {
   offset: { x: number; y: number };
   paths?: string[];
   text?: string;
+  showText?: boolean;
   color?: string;
 }
 

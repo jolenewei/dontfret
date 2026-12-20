@@ -10,10 +10,10 @@ interface Props {
   onChangeStatus: (status: SongStatus) => void;
   onToggleCollection: (collectionId: string) => void;
   onCreateCollection: (name: string) => void;
-  onChangeShare: (patch: Partial<Song>) => void;
+  onChangeShare: (patch: Partial<Song>) => Promise<void>;
 }
 
-const STATUSES: SongStatus[] = ['wishlist', 'learning', 'rusty', 'solid'];
+const STATUSES: SongStatus[] = ['wishlist', 'learning', 'solid'];
 
 export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCollection, onCreateCollection, onChangeShare }: Props) {
   const [editingStatus, setEditingStatus] = useState(false);
@@ -82,7 +82,7 @@ export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCol
               onChange={(e) => setNewCollectionName(e.target.value)}
               onBlur={submitNewCollection}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') submitNewCollection();
+                if (e.nativeEvent.isComposing) return;
                 if (e.key === 'Escape') setAddingCollection(false);
               }}
               placeholder="collection name"

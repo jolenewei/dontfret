@@ -77,7 +77,7 @@ const QUALITY_ALIASES: Record<string, keyof typeof E_SHAPE | 'sus2'> = {
 };
 
 function normalizeQuality(quality: string): string | null {
-  if (quality in QUALITY_ALIASES) return QUALITY_ALIASES[quality];
+  if (Object.hasOwn(QUALITY_ALIASES, quality)) return QUALITY_ALIASES[quality];
   return null;
 }
 
@@ -85,13 +85,10 @@ function shapeForFret(shape: number[], fret: number): number[] {
   return shape.map((f) => (f < 0 ? -1 : f + fret));
 }
 
-// Generates a movable-barre voicing for any root/quality, preferring
-// whichever of the E-shape / A-shape templates lands at a lower (more
-// playable) fret. Returns null if the quality isn't covered by either
-// template (e.g. dim, aug — not built into the v1 library).
-function generateVoicing(rootSemitone: number, quality: string): ChordVoicing | null {
+// Offer both movable shapes, starting with the lower position.
+function movableShapes(rootSemitone: number, quality: string): number[][] {
   const canonical = normalizeQuality(quality);
-  if (!canonical) return null;
+  if (!canonical) return [];
 
   const E_ROOT = 4; // semitone of E
   const A_ROOT = 9; // semitone of A
@@ -105,35 +102,24 @@ function generateVoicing(rootSemitone: number, quality: string): ChordVoicing | 
   if (canonical in A_SHAPE) {
     candidates.push({ fret: fretFromA, frets: shapeForFret(A_SHAPE[canonical], fretFromA) });
   }
-  if (candidates.length === 0) return null;
+  return candidates.sort((a, b) => a.fret - b.fret).map(c => c.frets);
+}
 
-  candidates.sort((a, b) => a.fret - b.fret);
-  const chosen = candidates[0];
-
-  return {
-    id: `builtin:${rootSemitone}:${canonical}:${chosen.fret}`,
-    name: '',
-    frets: chosen.frets,
-    baseFret: chosen.fret === 0 ? 1 : chosen.fret,
-    source: 'library',
-  };
+export function builtInShapes(name: string): number[][] {
+  const parsed = parseChordName(name);
+  if (!parsed || parsed.bass) return [];
+  const shapes = movableShapes(parsed.rootSemitone, parsed.quality);
+  if (Object.hasOwn(OPEN_OVERRIDES, name)) shapes.unshift(OPEN_OVERRIDES[name]);
+  if (name === 'G') shapes.splice(1, 0, [3, 2, 0, 0, 3, 3]);
+  return shapes;
 }
 
 export function getBuiltInVoicing(name: string): ChordVoicing | null {
-  if (name in OPEN_OVERRIDES) {
-    return {
-      id: `builtin:open:${name}`,
-      name,
-      frets: OPEN_OVERRIDES[name],
-      baseFret: 1,
-      source: 'library',
-    };
-  }
+  const [frets] = builtInShapes(name);
+  if (!frets) return null;
+  return { id: `builtin:${name}`, name, frets, baseFret: shapeBase(frets), source: 'library' };
+}
 
-  const parsed = parseChordName(name);
-  if (!parsed) return null;
-
-  const generated = generateVoicing(parsed.rootSemitone, parsed.quality);
-  if (!generated) return null;
-  return { ...generated, name };
+export function shapeBase(frets: number[]) {
+  return Math.max(...frets) <= 4 ? 1 : Math.min(...frets.filter(f => f > 0));
 }
