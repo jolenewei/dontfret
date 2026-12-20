@@ -8,23 +8,27 @@ interface Props {
   song: Song;
   collections: Collection[];
   onChangeStatus: (status: SongStatus) => void;
-  onToggleCollection: (collectionId: string) => void;
-  onCreateCollection: (name: string) => void;
+  onToggleCollection: (collectionId: string) => Promise<void>;
   onChangeShare: (patch: Partial<Song>) => Promise<void>;
 }
 
 const STATUSES: SongStatus[] = ['wishlist', 'learning', 'solid'];
 
-export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCollection, onCreateCollection, onChangeShare }: Props) {
+export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCollection, onChangeShare }: Props) {
   const [editingStatus, setEditingStatus] = useState(false);
-  const [newCollectionName, setNewCollectionName] = useState('');
-  const [addingCollection, setAddingCollection] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  function submitNewCollection() {
-    const name = newCollectionName.trim();
-    if (name) onCreateCollection(name);
-    setNewCollectionName('');
-    setAddingCollection(false);
+  async function toggle(id: string) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onToggleCollection(id);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -61,44 +65,21 @@ export function RepertoirePanel({ song, collections, onChangeStatus, onToggleCol
 
       <InfoCard label="collections & sharing" className="col-span-2 sm:col-span-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {collections.map((c) => {
-            const active = song.collectionIds.includes(c.id);
-            return (
-              <button
-                key={c.id}
-                onClick={() => onToggleCollection(c.id)}
-                className={`rounded-full border px-2.5 py-1 text-xs ${
-                  active ? 'border-accent-dim text-accent' : 'border-line text-ink-soft hover:text-ink'
-                }`}
-              >
-                {c.name}
-              </button>
-            );
-          })}
-          {addingCollection ? (
-            <input
-              autoFocus
-              value={newCollectionName}
-              onChange={(e) => setNewCollectionName(e.target.value)}
-              onBlur={submitNewCollection}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Escape') setAddingCollection(false);
-              }}
-              placeholder="collection name"
-              className="w-32 rounded-full border border-line bg-panel-2 px-2.5 py-1 text-xs text-ink outline-none"
-            />
-          ) : (
-            <button
-              onClick={() => setAddingCollection(true)}
-              className="rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-ink-faint hover:text-ink"
-            >
-              + new
-            </button>
-          )}
-
-          <div className="mx-1 h-4 w-px bg-line" />
-
+          <details className="w-full text-xs">
+            <summary className="cursor-pointer py-1 text-accent">
+              add to collection {song.collectionIds.length > 0 && `(${collections.filter(c => song.collectionIds.includes(c.id)).length})`}
+            </summary>
+            <div className="my-2 flex max-h-40 flex-wrap gap-2 overflow-auto">
+              {collections.map(c => (
+                <button key={c.id} disabled={busy} onClick={() => toggle(c.id)}
+                  aria-pressed={song.collectionIds.includes(c.id)}
+                  className="rounded-lg border border-line px-3 py-2 wrap-anywhere aria-pressed:border-accent-dim aria-pressed:bg-accent-soft aria-pressed:text-accent">
+                  {song.collectionIds.includes(c.id) && '✓ '}{c.name}
+                </button>
+              ))}
+            </div>
+            {failed && <p role="alert" className="text-danger">couldn’t update collection. try again.</p>}
+          </details>
           <SharePanel song={song} onChange={onChangeShare} />
         </div>
       </InfoCard>

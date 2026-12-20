@@ -2,7 +2,8 @@ import { flushSync } from 'react-dom';
 import { shapeBase } from '../lib/chordEngine/library';
 import { RecordDisc } from '../components/RecordDisc';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { FAVORITES, libraryFolders } from '../lib/collections';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useSongStore } from '../store/useSongStore';
 import { useCustomVoicingStore } from '../store/useCustomVoicingStore';
@@ -44,6 +45,8 @@ interface EditorDoc {
 export function SongEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const fromFolder = useLocation().state?.folder;
+  const libraryUrl = fromFolder ? `/home?tab=collections&collection=${encodeURIComponent(fromFolder)}` : '/home';
   const { songs, fetchSongs, editSong, removeSong } = useSongStore();
   const { voicings: ownerVoicings, fetchVoicings, addVoicing } = useCustomVoicingStore();
   const { patterns, fetchPatterns, addPattern } = usePickingPatternStore();
@@ -183,7 +186,7 @@ export function SongEditorPage() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 text-ink-faint text-sm">
         <p>couldn't find that song.</p>
-        <button onClick={() => navigate('/home', { viewTransition: true })} className="text-accent hover:underline">
+        <button onClick={() => navigate(libraryUrl, { viewTransition: true })} className="text-accent hover:underline">
           back to your songs
         </button>
       </div>
@@ -363,8 +366,8 @@ export function SongEditorPage() {
   return (
     <div className="min-h-screen bg-bg text-ink" onKeyDown={commitOnEnter}>
       <header className="sm:sticky sm:top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-4 py-3.5 backdrop-blur sm:px-6">
-        <button onClick={() => navigate('/home', { viewTransition: true })} className="font-display text-2xl font-bold text-ink">
-          ← your songs
+        <button onClick={() => navigate(libraryUrl, { viewTransition: true })} className="font-display text-2xl font-bold text-ink">
+          ← {fromFolder ? 'collection' : 'your songs'}
         </button>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
@@ -495,17 +498,14 @@ export function SongEditorPage() {
               />
               <RepertoirePanel
                 song={song}
-                collections={collections}
+                collections={libraryFolders(collections)}
                 onChangeStatus={(status) => editSong(song.id, { status })}
-                onToggleCollection={(collectionId) => {
+                onToggleCollection={async id => {
+                  const collectionId = id === FAVORITES ? (await addCollection(FAVORITES)).id : id;
                   const has = song.collectionIds.includes(collectionId);
-                  editSong(song.id, {
-                    collectionIds: has ? song.collectionIds.filter((id) => id !== collectionId) : [...song.collectionIds, collectionId],
+                  await editSong(song.id, {
+                    collectionIds: has ? song.collectionIds.filter(item => item !== collectionId) : [...song.collectionIds, collectionId],
                   });
-                }}
-                onCreateCollection={async (name) => {
-                  const collection = await addCollection(name);
-                  editSong(song.id, { collectionIds: [...song.collectionIds, collection.id] });
                 }}
                 onChangeShare={(patch) => editSong(song.id, patch)}
               />

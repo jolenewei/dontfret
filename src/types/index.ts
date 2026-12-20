@@ -135,6 +135,7 @@ export interface StrummingPattern {
 }
 
 export interface Collection {
+  songOrder?: string[];
   id: string;
   ownerId: string;
   name: string;
